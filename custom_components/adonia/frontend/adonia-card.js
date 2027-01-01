@@ -8,7 +8,7 @@ const ICON_URL = "/adonia_static/icon.png";
 
 const STYLE = `
   :host { display: block; }
-  ha-card { overflow: hidden; }
+  ha-card { display: block; overflow: hidden; container-type: inline-size; }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px;
     background: color-mix(in srgb, ${PINK} 10%, var(--card-background-color, #fff));
     border-bottom: 4px solid ${PINK}; }
@@ -58,6 +58,28 @@ const STYLE = `
   .msg { padding: 12px 16px 0; }
   .msg:empty { display: none; }
   .more { margin-top: 16px; }
+  /* Phone or narrow column: keep the header small so that albums stay visible. */
+  @container (max-width: 600px) {
+    .head { gap: 8px; padding: 8px; }
+    .now { flex: 1 1 100%; padding: 6px; gap: 8px; }
+    .cover { width: 72px; height: 72px; }
+    .info small, .logo, .edit span { display: none; }
+    .info strong { font-size: 14px; }
+    .info span { font-size: 12px; }
+    .controls { margin-top: 2px; }
+    .controls button { min-height: 34px; }
+    .middle { flex-basis: 100%; }
+    .bar { flex-wrap: nowrap; }
+    button, select, input { min-height: 36px; }
+    .field { flex: 1 1 0; min-width: 0; padding-left: 10px; }
+    .field select, .field input { width: 100%; min-width: 0; padding-right: 8px; }
+    .edit { flex: none; padding: 0 10px; }
+    .edit ha-icon { margin: 0; }
+    .tabs { margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+    .tabs button { flex: none; white-space: nowrap; padding: 0 12px; }
+    .body { padding: 12px; }
+    .grid { gap: 12px; }
+  }
 `;
 
 const GROUP_ICONS = {
@@ -169,7 +191,8 @@ class AdoniaCard extends HTMLElement {
     this._editing = on;
     this._edit.className = on ? "edit on" : "edit";
     this._edit.replaceChildren(icon(on ? "mdi:lock-open-variant" : "mdi:lock"),
-      on ? "Fertig" : "Favoriten bearbeiten");
+      el("span", {}, on ? "Fertig" : "Favoriten bearbeiten"));
+    this._edit.title = this._edit.ariaLabel = on ? "Fertig" : "Favoriten bearbeiten";
     this._render();
   }
 
@@ -221,7 +244,8 @@ class AdoniaCard extends HTMLElement {
       try { localStorage.setItem("adonia-speaker", this._speaker.value); } catch (e) { /* ignore */ }
     };
     this._tabs = el("div", { className: "bar tabs" });
-    this._edit = el("button", { className: "edit" }, icon("mdi:lock"), "Favoriten bearbeiten");
+    this._edit = el("button", { className: "edit", title: "Favoriten bearbeiten", ariaLabel: "Favoriten bearbeiten" },
+      icon("mdi:lock"), el("span", {}, "Favoriten bearbeiten"));
     this._edit.onclick = () => this._setEditing(!this._editing);
     this._updateEdit();
     const search = el("input", { type: "search", placeholder: "Suchen…", ariaLabel: "Suchen" });
