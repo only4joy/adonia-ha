@@ -7,17 +7,31 @@ const ICON_URL = "/adonia_static/icon.png";
 const STYLE = `
   :host { display: block; }
   ha-card { overflow: hidden; }
-  .head { padding: 16px; background: color-mix(in srgb, ${PINK} 10%, var(--card-background-color, #fff));
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px;
+    background: color-mix(in srgb, ${PINK} 10%, var(--card-background-color, #fff));
     border-bottom: 4px solid ${PINK}; }
-  .top { display: flex; align-items: flex-start; gap: 16px; }
-  .top .bar { flex: 1; margin: 0; }
-  .logo { width: 72px; height: 72px; flex: none; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tabs { margin-top: 12px; }
-  button, select, input { font: inherit; font-size: 18px; min-height: 48px; border-radius: 24px;
+  .now { box-sizing: border-box; flex: 0 1 330px; display: flex; align-items: center; gap: 10px; padding: 8px; min-width: 0;
+    border-radius: 16px; background: var(--card-background-color, #fff); }
+  .cover { width: 84px; height: 84px; border-radius: 10px; flex: none; display: flex; align-items: center;
+    justify-content: center; color: ${PINK}; background: color-mix(in srgb, ${PINK} 12%, transparent); }
+  img.cover { object-fit: cover; }
+  .info { flex: 1; min-width: 0; }
+  .info small, .info strong, .info span { display: block; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+  .info small { color: ${PINK}; font-weight: 600; }
+  .info span { font-size: 13px; }
+  .controls { display: flex; gap: 4px; margin-top: 4px; }
+  .controls button { width: 40px; padding: 0; }
+  .controls button ha-icon { margin: 0; }
+  .middle { flex: 1 1 260px; min-width: 0; }
+  .logo { width: 64px; height: 64px; flex: none; margin-left: auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tabs { margin-top: 8px; }
+  button, select, input { font: inherit; font-size: 16px; min-height: 40px; border-radius: 20px;
     border: 1px solid var(--divider-color, #ddd); background: var(--card-background-color, #fff);
-    color: var(--primary-text-color, #222); padding: 0 18px; }
+    color: var(--primary-text-color, #222); padding: 0 14px; }
   button { cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
   .tabs button.on { background: ${PINK}; border-color: ${PINK}; color: #fff; }
   .body { padding: 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
@@ -28,19 +42,13 @@ const STYLE = `
   .play span { padding: 8px; font-size: 15px; }
   .heart { position: absolute; top: 8px; right: 8px; width: 44px; min-height: 44px; padding: 0;
     border: 0; border-radius: 50%; font-size: 24px; color: ${PINK}; }
-  .field { display: flex; align-items: center; gap: 8px; padding-left: 14px; border-radius: 24px;
+  .field { display: flex; align-items: center; gap: 6px; padding-left: 12px; border-radius: 20px;
     border: 1px solid var(--divider-color, #ddd); background: var(--card-background-color, #fff); }
   .field ha-icon { color: ${PINK}; }
   .field select, .field input { border: 0; background: transparent; padding-left: 0; }
   button ha-icon { margin-right: 6px; vertical-align: middle; }
   .heart ha-icon { margin: 0; }
-  .now { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px;
-    border-radius: 16px; background: var(--card-background-color, #fff); }
-  .now[hidden] { display: none; }
-  .now img { width: 88px; height: 88px; border-radius: 10px; object-fit: cover; flex: none; }
-  .now small { display: block; color: ${PINK}; font-weight: 600; }
-  .now strong { display: block; font-size: 20px; }
-  .msg { padding-top: 12px; }
+  .msg { padding: 12px 16px 0; }
   .msg:empty { display: none; }
   .more { margin-top: 16px; }
 `;
@@ -115,20 +123,25 @@ class AdoniaCard extends HTMLElement {
   }
 
   _updateNow() {
-    if (!this._now || !this._albums) return;
-    const playing = nowPlaying(this._hass.states[this._speaker.value], this._albums);
-    const key = playing ? `${playing.album.number}|${playing.track}|${playing.paused}` : "";
+    if (!this._now) return;
+    const state = this._hass.states[this._speaker.value];
+    const playing = nowPlaying(state, this._albums || []);
+    const active = ["playing", "paused", "buffering"].includes(state?.state);
+    const paused = state?.state === "paused";
+    const key = [this._speaker.value, state?.state, playing?.album.number, playing?.track].join("|");
     if (key === this._nowKey) return;
     this._nowKey = key;
-    this._now.hidden = !playing;
-    if (!playing) { this._now.replaceChildren(); return; }
-    this._msg.textContent = "";
-    this._now.replaceChildren(
-      el("img", { src: playing.album.cover || "", alt: "" }),
-      el("div", {},
-        el("small", {}, playing.paused ? "Pausiert" : "Läuft gerade"),
-        el("strong", {}, playing.album.title),
-        el("span", {}, playing.track)));
+    const title = playing?.album.title || (active && state.attributes.media_title) || "Nichts läuft";
+    const cover = playing?.album.cover
+      ? el("img", { className: "cover", src: playing.album.cover, alt: "" })
+      : el("div", { className: "cover" }, icon("mdi:music-note"));
+    this._cover.replaceWith(cover);
+    this._cover = cover;
+    this._label.textContent = !active ? "Bereit" : paused ? "Pausiert" : "Läuft gerade";
+    this._title.textContent = this._title.title = title;
+    this._track.textContent = playing?.track || "";
+    this._toggleButton.replaceChildren(icon(active && !paused ? "mdi:pause" : "mdi:play"));
+    for (const button of this._controls) button.disabled = !active;
   }
 
   getCardSize() { return 12; }
@@ -152,22 +165,40 @@ class AdoniaCard extends HTMLElement {
     this._tabs = el("div", { className: "bar tabs" });
     const search = el("input", { type: "search", placeholder: "Suchen…", ariaLabel: "Suchen" });
     search.oninput = () => { this._search = search.value.toLowerCase(); this._limit = PAGE; this._render(); };
-    const pause = el("button", {}, icon("mdi:play-pause"), "Pause / Weiter");
-    pause.onclick = () => this._call("media_player", "media_play_pause", { entity_id: this._speaker.value });
+    const control = (symbol, label, service) => {
+      const button = el("button", { ariaLabel: label, title: label, disabled: true }, icon(symbol));
+      button.onclick = () => this._call("media_player", service, { entity_id: this._speaker.value });
+      return button;
+    };
+    this._toggleButton = control("mdi:play", "Start / Pause", "media_play_pause");
+    this._controls = [
+      control("mdi:skip-previous", "Zurück", "media_previous_track"),
+      this._toggleButton,
+      control("mdi:skip-next", "Weiter", "media_next_track"),
+      control("mdi:volume-minus", "Leiser", "volume_down"),
+      control("mdi:volume-plus", "Lauter", "volume_up"),
+    ];
+    this._cover = el("div", { className: "cover" }, icon("mdi:music-note"));
+    this._label = el("small", {}, "Bereit");
+    this._title = el("strong", {}, "Nichts läuft");
+    this._track = el("span");
     this._msg = el("div", { className: "msg", textContent: "Lade…" });
-    this._now = el("div", { className: "now", hidden: true });
+    this._now = el("div", { className: "now" }, this._cover,
+      el("div", { className: "info" }, this._label, this._title, this._track,
+        el("div", { className: "controls" }, ...this._controls)));
     this._grid = el("div", { className: "grid" });
     this._more = el("button", { className: "more", textContent: "Mehr anzeigen", hidden: true });
     this._more.onclick = () => { this._limit += PAGE; this._render(); };
     root.append(el("style", { textContent: STYLE }), el("ha-card", {},
       el("div", { className: "head" },
-        el("div", { className: "top" },
+        this._now,
+        el("div", { className: "middle" },
           el("div", { className: "bar" },
             el("label", { className: "field" }, icon("mdi:speaker"), this._speaker),
-            pause,
             el("label", { className: "field" }, icon("mdi:magnify"), search)),
-          el("img", { className: "logo", src: ICON_URL, alt: "Adonia" })),
-        this._now, this._tabs, this._msg),
+          this._tabs),
+        el("img", { className: "logo", src: ICON_URL, alt: "Adonia" })),
+      this._msg,
       el("div", { className: "body" }, this._grid, this._more)));
 
     try {
