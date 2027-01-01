@@ -1,20 +1,36 @@
 const PAGE = 60;
 
+const PINK = "#e6087f";
+const FAV_ONLY = "__favorites";
+const ICON_URL = "/adonia_static/icon.png";
+
 const STYLE = `
-  ha-card { padding: 16px; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  button, select, input { font: inherit; font-size: 18px; min-height: 48px; border-radius: 12px;
-    border: 1px solid var(--divider-color); background: var(--card-background-color);
-    color: var(--primary-text-color); padding: 0 16px; }
+  :host { display: block; }
+  ha-card { overflow: hidden; }
+  .head { padding: 16px; background: color-mix(in srgb, ${PINK} 10%, var(--card-background-color, #fff));
+    border-bottom: 4px solid ${PINK}; }
+  .top { display: flex; align-items: flex-start; gap: 16px; }
+  .top .bar { flex: 1; margin: 0; }
+  .logo { width: 72px; height: 72px; flex: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabs { margin-top: 12px; }
+  button, select, input { font: inherit; font-size: 18px; min-height: 48px; border-radius: 24px;
+    border: 1px solid var(--divider-color, #ddd); background: var(--card-background-color, #fff);
+    color: var(--primary-text-color, #222); padding: 0 18px; }
   button { cursor: pointer; }
-  button.on { background: var(--primary-color); color: var(--text-primary-color); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .tabs button.on { background: ${PINK}; border-color: ${PINK}; color: #fff; }
+  .body { padding: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
   .tile { position: relative; }
-  .play { width: 100%; height: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .play { width: 100%; height: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column;
+    border-radius: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
   .play img { width: 100%; aspect-ratio: 1; object-fit: cover; }
   .play span { padding: 8px; font-size: 15px; }
-  .heart { position: absolute; top: 6px; right: 6px; width: 48px; padding: 0; font-size: 26px; color: #e5097f; }
-  .msg { padding: 8px 0; min-height: 1.4em; }
+  .heart { position: absolute; top: 8px; right: 8px; width: 44px; min-height: 44px; padding: 0;
+    border: 0; border-radius: 50%; font-size: 24px; color: ${PINK}; }
+  .msg { padding-bottom: 12px; }
+  .msg:empty { display: none; }
+  .more { margin-top: 16px; }
 `;
 
 function el(tag, props = {}, ...children) {
@@ -33,9 +49,15 @@ class AdoniaCard extends HTMLElement {
     if (this._albums) { this._view = "all"; this._render(); }
   }
 
+  _favoritesOnly() { return Boolean(this._config.categories?.includes(FAV_ONLY)); }
+
+  _categories() { return (this._config.categories || []).filter((c) => c !== FAV_ONLY); }
+
   /* Parental filter: applies to every tab, favourites included. */
   _allowed(album) {
-    const { categories, ages, hidden } = this._config;
+    const { ages, hidden } = this._config;
+    const categories = this._categories();
+    if (this._favoritesOnly() && !this._favorites.has(album.number)) return false;
     if (hidden?.includes(album.number)) return false;
     if (categories?.length && !album.groups.some((g) => categories.includes(g))) return false;
     // Albums without an age label stay visible.
@@ -79,18 +101,22 @@ class AdoniaCard extends HTMLElement {
     this._speaker.onchange = () => {
       try { localStorage.setItem("adonia-speaker", this._speaker.value); } catch (e) { /* ignore */ }
     };
-    this._tabs = el("div", { className: "bar" });
+    this._tabs = el("div", { className: "bar tabs" });
     const search = el("input", { type: "search", placeholder: "Suchen…" });
     search.oninput = () => { this._search = search.value.toLowerCase(); this._limit = PAGE; this._render(); };
     const pause = el("button", { textContent: "⏯ Pause / Weiter" });
     pause.onclick = () => this._call("media_player", "media_play_pause", { entity_id: this._speaker.value });
     this._msg = el("div", { className: "msg", textContent: "Lade…" });
     this._grid = el("div", { className: "grid" });
-    this._more = el("button", { textContent: "Mehr anzeigen", hidden: true });
+    this._more = el("button", { className: "more", textContent: "Mehr anzeigen", hidden: true });
     this._more.onclick = () => { this._limit += PAGE; this._render(); };
     root.append(el("style", { textContent: STYLE }), el("ha-card", {},
-      el("div", { className: "bar" }, this._speaker, pause, search),
-      this._tabs, this._msg, this._grid, this._more));
+      el("div", { className: "head" },
+        el("div", { className: "top" },
+          el("div", { className: "bar" }, this._speaker, pause, search),
+          el("img", { className: "logo", src: ICON_URL, alt: "Adonia" })),
+        this._tabs),
+      el("div", { className: "body" }, this._msg, this._grid, this._more)));
 
     try {
       const data = await this._hass.callWS({ type: "adonia/library" });
@@ -140,8 +166,10 @@ class AdoniaCard extends HTMLElement {
     if (!this._albums) return;
     const allowed = this._albums.filter((a) => this._allowed(a));
     const groups = [...new Set(allowed.flatMap((a) => a.groups))]
-      .filter((g) => !this._config.categories?.length || this._config.categories.includes(g));
-    const tabs = [["fav", "♥ Favoriten"], ["all", "Alle"], ...groups.map((g) => [g, g])];
+      .filter((g) => !this._categories().length || this._categories().includes(g));
+    const favoritesOnly = this._favoritesOnly();
+    if (favoritesOnly && this._view === "fav") this._view = "all";
+    const tabs = [...(favoritesOnly ? [] : [["fav", "♥ Favoriten"]]), ["all", "Alle"], ...groups.map((g) => [g, g])];
     this._tabs.replaceChildren(...tabs.map(([key, label]) => {
       const button = el("button", { textContent: label, className: this._view === key ? "on" : "" });
       button.onclick = () => { this._view = key; this._limit = PAGE; this._render(); };
@@ -157,7 +185,8 @@ class AdoniaCard extends HTMLElement {
       const fav = this._favorites.has(album.number);
       const heart = el("button", { className: "heart", textContent: fav ? "♥" : "♡", ariaLabel: "Favorit" });
       heart.onclick = () => this._toggle(album);
-      return el("div", { className: "tile" }, play, heart);
+      // With "favourites only" the kids must not be able to remove them.
+      return el("div", { className: "tile" }, play, ...(favoritesOnly ? [] : [heart]));
     }));
     this._more.hidden = list.length <= this._limit;
   }
@@ -194,7 +223,8 @@ class AdoniaCardEditor extends HTMLElement {
     return [
       { name: "default_player", selector: { entity: speaker } },
       { name: "players", selector: { entity: { ...speaker, multiple: true } } },
-      { name: "categories", selector: this._select(unique("groups")) },
+      { name: "categories", selector: this._select([FAV_ONLY, ...unique("groups")],
+        (v) => (v === FAV_ONLY ? "♥ Nur Favoriten" : v)) },
       { name: "ages", selector: this._select(unique("ages")) },
       { name: "hidden", selector: this._select(
         [...titles.keys()].sort((a, b) => titles.get(a).localeCompare(titles.get(b), "de")),

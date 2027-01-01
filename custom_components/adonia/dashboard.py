@@ -63,6 +63,8 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, library)
     websocket_api.async_register_command(hass, favorite)
     await hass.http.async_register_static_paths([
-        StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend" / "adonia-card.js"), False)
+        StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend" / "adonia-card.js"), False),
+        StaticPathConfig("/adonia_static/icon.png",
+                         str(Path(__file__).parent / "brand" / "icon@2x.png"), False),
     ])
     add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")

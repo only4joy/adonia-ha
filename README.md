@@ -9,7 +9,7 @@ Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 - **Favoriten** mit ♥ merken (gemeinsame Liste für alle)
 - **Suchen** und nach Rubrik filtern (z. B. Hörspiele, Musik, Musicals)
 - **Lautsprecher wählen**, mit einstellbarem Standard, und Pause / Weiter
-- **Eltern-Filter:** erlaubte Rubriken, Altersstufen und ausgeblendete Alben, direkt im Karten-Editor
+- **Eltern-Filter:** erlaubte Rubriken, Altersstufen und ausgeblendete Alben oder nur Favoriten, direkt im Karten-Editor
 - **Medienbrowser:** einzelne Titel durchstöbern und abspielen
 - **Automationen:** ganze Alben mit der Aktion `adonia.play_album` starten
 
