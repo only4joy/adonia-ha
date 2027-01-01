@@ -8,6 +8,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AdoniaAuthError, AdoniaClient, AdoniaError
@@ -36,13 +37,29 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
             raise HomeAssistantError(f"Adonia: {err}") from err
         if not tracks:
             raise HomeAssistantError("Album enthält keine abspielbaren Titel")
-        for index, track in enumerate(tracks):
-            await hass.services.async_call("media_player", "play_media", {
-                "entity_id": call.data["entity_id"],
-                "media_content_id": track["url"],
-                "media_content_type": "music",
-                "enqueue": "add" if index else "replace",
-            }, blocking=True, context=call.context)
+        entity_id = call.data["entity_id"]
+
+        async def action(domain: str, service: str, **data) -> None:
+            await hass.services.async_call(
+                domain, service, {"entity_id": entity_id, **data},
+                blocking=True, context=call.context)
+
+        async def play(track, enqueue: str) -> None:
+            await action("media_player", "play_media", media_content_id=track["url"],
+                         media_content_type="music", enqueue=enqueue)
+
+        entry = er.async_get(hass).async_get(entity_id)
+        if entry is None or entry.platform != "sonos":
+            for index, track in enumerate(tracks):
+                await play(track, "add" if index else "replace")
+            return
+        # Sonos plays "replace" directly, outside its queue, so next/previous and
+        # the following tracks would not work. Fill the queue and start that.
+        await action("media_player", "clear_playlist")
+        await play(tracks[0], "add")
+        await action("sonos", "play_queue", queue_position=0)
+        for track in tracks[1:]:
+            await play(track, "add")
 
     hass.services.async_register(DOMAIN, "play_album", play_album, schema=PLAY_ALBUM)
     await async_setup_dashboard(hass)
