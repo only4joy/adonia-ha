@@ -1,0 +1,20 @@
+{
+ "domain": "adonia",
+ "name": "Adonia",
+ "codeowners": [
+  "@only4joy"
+ ],
+ "config_flow": true,
+ "dependencies": [
+  "frontend",
+  "http",
+  "media_source",
+  "websocket_api"
+ ],
+ "documentation": "https://github.com/only4joy/adonia-ha",
+ "integration_type": "service",
+ "iot_class": "cloud_polling",
+ "issue_tracker": "https://github.com/only4joy/adonia-ha/issues",
+ "requirements": [],
+ "version": "0.3.0"
+}

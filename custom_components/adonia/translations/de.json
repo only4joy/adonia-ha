@@ -1,0 +1,34 @@
+{
+ "config": {
+  "step": {
+   "user": {
+    "title": "Adonia-Kundenkonto",
+    "data": {
+     "username": "E-Mail",
+     "password": "Passwort"
+    }
+   }
+  },
+  "error": {
+   "invalid_auth": "Anmeldung fehlgeschlagen",
+   "cannot_connect": "Keine Verbindung"
+  },
+  "abort": {
+   "already_configured": "Bereits eingerichtet"
+  }
+ },
+ "services": {
+  "play_album": {
+   "name": "Album abspielen",
+   "description": "Spielt ein ganzes Adonia-Album ab.",
+   "fields": {
+    "entity_id": {
+     "name": "Lautsprecher"
+    },
+    "album": {
+     "name": "Albumtitel"
+    }
+   }
+  }
+ }
+}

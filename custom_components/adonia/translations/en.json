@@ -1,0 +1,34 @@
+{
+ "config": {
+  "step": {
+   "user": {
+    "title": "Adonia account",
+    "data": {
+     "username": "Email",
+     "password": "Password"
+    }
+   }
+  },
+  "error": {
+   "invalid_auth": "Login failed",
+   "cannot_connect": "Cannot connect"
+  },
+  "abort": {
+   "already_configured": "Already configured"
+  }
+ },
+ "services": {
+  "play_album": {
+   "name": "Play album",
+   "description": "Plays a whole Adonia album.",
+   "fields": {
+    "entity_id": {
+     "name": "Speaker"
+    },
+    "album": {
+     "name": "Album title"
+    }
+   }
+  }
+ }
+}

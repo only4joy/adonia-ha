@@ -1,0 +1,12 @@
+play_album:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+    album:
+      required: true
+      example: "Kater Mats"
+      selector:
+        text:
