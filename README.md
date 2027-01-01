@@ -32,7 +32,8 @@ default_player: media_player.buero   # optional, auch im Karten-Editor wählbar
 #   - media_player.buero
 ```
 
-Herz = Favorit (gemeinsame Liste), Cover antippen = Album abspielen.
+Cover antippen = Album abspielen. Favoriten sind eine gemeinsame Liste für alle Benutzer.
+Zum Ändern «Favoriten bearbeiten» antippen (standardmässig nur für Admins sichtbar, sperrt sich nach 2 Minuten).
 
 Im Karten-Editor lässt sich einschränken, was sichtbar ist (Rubriken, Altersstufen, einzelne Alben).
 Das filtert nur diese Karte, es ist keine Zugriffssperre für Medienbrowser oder Aktionen.

@@ -45,6 +45,11 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
             } for a in albums if not a.get("isAgeRestricted")],
         })
 
+    @websocket_api.websocket_command({vol.Required("type"): "adonia/favorites"})
+    @websocket_api.async_response
+    async def list_favorites(hass, connection, msg):
+        connection.send_result(msg["id"], {"favorites": favorites})
+
     @websocket_api.websocket_command({
         vol.Required("type"): "adonia/favorite",
         vol.Required("number"): str,
@@ -62,6 +67,7 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
 
     websocket_api.async_register_command(hass, library)
     websocket_api.async_register_command(hass, favorite)
+    websocket_api.async_register_command(hass, list_favorites)
     await hass.http.async_register_static_paths([
         StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend" / "adonia-card.js"), False),
         StaticPathConfig("/adonia_static/icon.png",

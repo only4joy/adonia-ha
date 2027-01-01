@@ -1,4 +1,6 @@
 const PAGE = 60;
+const LOCK_AFTER_MS = 2 * 60 * 1000;
+const REFRESH_MS = 30 * 1000;
 
 const PINK = "#e6087f";
 const FAV_ONLY = "__favorites";
@@ -48,6 +50,11 @@ const STYLE = `
   .field select, .field input { border: 0; background: transparent; padding-left: 0; }
   button ha-icon { margin-right: 6px; vertical-align: middle; }
   .heart ha-icon { margin: 0; }
+  .mark { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; pointer-events: none; color: ${PINK};
+    background: var(--card-background-color, #fff); }
+  .edit.on { background: ${PINK}; border-color: ${PINK}; color: #fff; }
+  .edit[hidden] { display: none; }
   .msg { padding: 12px 16px 0; }
   .msg:empty { display: none; }
   .more { margin-top: 16px; }
@@ -94,7 +101,8 @@ class AdoniaCard extends HTMLElement {
   _allowed(album) {
     const { ages, hidden } = this._config;
     const categories = this._categories();
-    if (this._favoritesOnly() && !this._favorites.has(album.number)) return false;
+    // While editing, every permitted album is listed so that favourites can be added.
+    if (this._favoritesOnly() && !this._editing && !this._favorites.has(album.number)) return false;
     if (hidden?.includes(album.number)) return false;
     if (categories?.length && !album.groups.some((g) => categories.includes(g))) return false;
     // Albums without an age label stay visible.
@@ -121,7 +129,48 @@ class AdoniaCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this.shadowRoot) this._build();
-    else this._updateNow();
+    else { this._updateNow(); this._updateEdit(); }
+  }
+
+  /* Pick up favourites that were changed on another device. */
+  connectedCallback() {
+    this._refresh = setInterval(() => this._loadFavorites(), REFRESH_MS);
+    this._loadFavorites();
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._refresh);
+    clearTimeout(this._lockTimer);
+    this._setEditing(false);
+  }
+
+  async _loadFavorites() {
+    if (!this._albums) return;
+    try {
+      const { favorites } = await this._hass.callWS({ type: "adonia/favorites" });
+      if (favorites.length === this._favorites.size && favorites.every((n) => this._favorites.has(n))) return;
+      this._favorites = new Set(favorites);
+      this._render();
+    } catch (e) { /* try again next time */ }
+  }
+
+  _mayEdit() { return Boolean(this._config.everyone_edits || this._hass.user?.is_admin); }
+
+  _updateEdit() {
+    if (!this._edit) return;
+    this._edit.hidden = !this._mayEdit();
+    if (this._edit.hidden && this._editing) this._setEditing(false);
+  }
+
+  _setEditing(on) {
+    clearTimeout(this._lockTimer);
+    if (on) this._lockTimer = setTimeout(() => this._setEditing(false), LOCK_AFTER_MS);
+    if (Boolean(this._editing) === on || !this._edit) return;
+    this._editing = on;
+    this._edit.className = on ? "edit on" : "edit";
+    this._edit.replaceChildren(icon(on ? "mdi:lock-open-variant" : "mdi:lock"),
+      on ? "Fertig" : "Favoriten bearbeiten");
+    this._render();
   }
 
   _updateNow() {
@@ -172,6 +221,9 @@ class AdoniaCard extends HTMLElement {
       try { localStorage.setItem("adonia-speaker", this._speaker.value); } catch (e) { /* ignore */ }
     };
     this._tabs = el("div", { className: "bar tabs" });
+    this._edit = el("button", { className: "edit" }, icon("mdi:lock"), "Favoriten bearbeiten");
+    this._edit.onclick = () => this._setEditing(!this._editing);
+    this._updateEdit();
     const search = el("input", { type: "search", placeholder: "Suchen…", ariaLabel: "Suchen" });
     search.oninput = () => { this._search = search.value.toLowerCase(); this._limit = PAGE; this._render(); };
     const control = (symbol, label, service) => {
@@ -204,7 +256,8 @@ class AdoniaCard extends HTMLElement {
         el("div", { className: "middle" },
           el("div", { className: "bar" },
             el("label", { className: "field" }, icon("mdi:speaker"), this._speaker),
-            el("label", { className: "field" }, icon("mdi:magnify"), search)),
+            el("label", { className: "field" }, icon("mdi:magnify"), search),
+            this._edit),
           this._tabs),
         el("img", { className: "logo", src: ICON_URL, alt: "Adonia" })),
       this._msg,
@@ -246,6 +299,8 @@ class AdoniaCard extends HTMLElement {
   }
 
   async _toggle(album) {
+    if (!this._editing) return;
+    this._setEditing(true); // restart the auto-lock timer
     try {
       const result = await this._hass.callWS(
         { type: "adonia/favorite", number: album.number, favorite: !this._favorites.has(album.number) });
@@ -261,7 +316,7 @@ class AdoniaCard extends HTMLElement {
     const allowed = this._albums.filter((a) => this._allowed(a));
     const groups = [...new Set(allowed.flatMap((a) => a.groups))]
       .filter((g) => !this._categories().length || this._categories().includes(g));
-    const favoritesOnly = this._favoritesOnly();
+    const favoritesOnly = this._favoritesOnly() && !this._editing;
     if (favoritesOnly && this._view === "fav") this._view = "all";
     const tabs = [...(favoritesOnly ? [] : [["fav", "Favoriten", "mdi:heart"]]), ["all", "Alle", "mdi:view-grid"],
       ...groups.map((g) => [g, g, GROUP_ICONS[g] || "mdi:album"])];
@@ -281,8 +336,10 @@ class AdoniaCard extends HTMLElement {
       const heart = el("button", { className: "heart", ariaLabel: "Favorit" },
         icon(fav ? "mdi:heart" : "mdi:heart-outline"));
       heart.onclick = () => this._toggle(album);
-      // With "favourites only" the kids must not be able to remove them.
-      return el("div", { className: "tile" }, play, ...(favoritesOnly ? [] : [heart]));
+      // Hearts can only be changed while editing is unlocked.
+      const extra = this._editing ? [heart]
+        : fav && !favoritesOnly ? [el("div", { className: "mark" }, icon("mdi:heart"))] : [];
+      return el("div", { className: "tile" }, play, ...extra);
     }));
     this._more.hidden = list.length <= this._limit;
   }
@@ -322,6 +379,7 @@ class AdoniaCardEditor extends HTMLElement {
       { name: "categories", selector: this._select([FAV_ONLY, ...unique("groups")],
         (v) => (v === FAV_ONLY ? "♥ Nur Favoriten" : v)) },
       { name: "ages", selector: this._select(unique("ages")) },
+      { name: "everyone_edits", selector: { boolean: {} } },
       { name: "hidden", selector: this._select(
         [...titles.keys()].sort((a, b) => titles.get(a).localeCompare(titles.get(b), "de")),
         (n) => titles.get(n)) },
@@ -337,6 +395,7 @@ class AdoniaCardEditor extends HTMLElement {
         categories: "Erlaubte Rubriken (leer = alle)",
         ages: "Erlaubte Altersstufen (leer = alle)",
         hidden: "Ausgeblendete Alben",
+        everyone_edits: "Favoriten dürfen alle bearbeiten (sonst nur Admins)",
       };
       this._form = document.createElement("ha-form");
       this._form.computeLabel = (field) => labels[field.name];
