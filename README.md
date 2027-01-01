@@ -1,6 +1,7 @@
 # Adonia für Home Assistant
 
-Inoffizielle Integration, um ein eigenes Adonia-Streaming-Abo im eigenen Haushalt zu nutzen.
+Inoffizielle Integration, um ein eigenes Adonia-Streaming-Abo im eigenen Haushalt zu nutzen
+**und Hörspiele und Musik direkt auf Sonos-Lautsprechern abzuspielen.**
 Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 
 ## Was du damit kannst
