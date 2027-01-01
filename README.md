@@ -3,6 +3,18 @@
 Inoffizielle Integration, um ein eigenes Adonia-Streaming-Abo im eigenen Haushalt zu nutzen.
 Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 
+## Was du damit kannst
+- **Hörspiele und Musik auf Sonos abspielen**, was die Adonia-App nicht anbietet
+- **Kinder-Dashboard** mit grossen Cover-Kacheln für das Tablet
+- **Favoriten** mit ♥ merken (gemeinsame Liste für alle)
+- **Suchen** und nach Rubrik filtern (z. B. Hörspiele, Musik, Musicals)
+- **Lautsprecher wählen**, mit einstellbarem Standard, und Pause / Weiter
+- **Eltern-Filter:** erlaubte Rubriken, Altersstufen und ausgeblendete Alben, direkt im Karten-Editor
+- **Medienbrowser:** einzelne Titel durchstöbern und abspielen
+- **Automationen:** ganze Alben mit der Aktion `adonia.play_album` starten
+
+Voraussetzung ist ein eigenes Adonia-Streaming-Abo.
+
 ## Installation (Home Assistant ab 2026.11)
 1. Einstellungen → Marketplace → «Add from link» → `only4joy/adonia-ha`, Typ «Integration».
 2. «Adonia» herunterladen und Home Assistant neu starten.
