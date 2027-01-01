@@ -40,6 +40,8 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
                 "title": a["title"],
                 "cover": a.get("cover"),
                 "groups": [c["name"] for c in a.get("categories", []) if c.get("parent") is None],
+                "ages": [c["name"] for c in a.get("categories", [])
+                         if c.get("parent") is not None and c["name"].startswith("ab ")],
             } for a in albums if not a.get("isAgeRestricted")],
         })
 

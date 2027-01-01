@@ -30,6 +30,17 @@ class AdoniaCard extends HTMLElement {
     this._limit = PAGE;
     this._search = "";
     if (this._speaker && this._hass) this._fillPlayers();
+    if (this._albums) { this._view = "all"; this._render(); }
+  }
+
+  /* Parental filter: applies to every tab, favourites included. */
+  _allowed(album) {
+    const { categories, ages, hidden } = this._config;
+    if (hidden?.includes(album.number)) return false;
+    if (categories?.length && !album.groups.some((g) => categories.includes(g))) return false;
+    // Albums without an age label stay visible.
+    if (ages?.length && album.ages?.length && !album.ages.some((a) => ages.includes(a))) return false;
+    return true;
   }
 
   static getConfigElement() { return document.createElement("adonia-card-editor"); }
@@ -127,14 +138,16 @@ class AdoniaCard extends HTMLElement {
 
   _render() {
     if (!this._albums) return;
-    const groups = [...new Set(this._albums.flatMap((a) => a.groups))];
+    const allowed = this._albums.filter((a) => this._allowed(a));
+    const groups = [...new Set(allowed.flatMap((a) => a.groups))]
+      .filter((g) => !this._config.categories?.length || this._config.categories.includes(g));
     const tabs = [["fav", "♥ Favoriten"], ["all", "Alle"], ...groups.map((g) => [g, g])];
     this._tabs.replaceChildren(...tabs.map(([key, label]) => {
       const button = el("button", { textContent: label, className: this._view === key ? "on" : "" });
       button.onclick = () => { this._view = key; this._limit = PAGE; this._render(); };
       return button;
     }));
-    const list = this._albums.filter((a) =>
+    const list = allowed.filter((a) =>
       (this._view === "all" || (this._view === "fav" ? this._favorites.has(a.number) : a.groups.includes(this._view)))
       && a.title.toLowerCase().includes(this._search));
     this._grid.replaceChildren(...list.slice(0, this._limit).map((album) => {
@@ -153,22 +166,61 @@ class AdoniaCard extends HTMLElement {
 class AdoniaCardEditor extends HTMLElement {
   setConfig(config) { this._config = config; this._render(); }
 
-  set hass(hass) { this._hass = hass; this._render(); }
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._library) this._load();
+    this._render();
+  }
+
+  async _load() {
+    this._library = [];
+    try {
+      this._library = (await this._hass.callWS({ type: "adonia/library" })).albums;
+      this._schemaReady = false;
+      this._render();
+    } catch (e) { /* editor still works for the speakers */ }
+  }
+
+  _select(values, labels = (v) => v) {
+    return { select: { multiple: true, mode: "dropdown",
+      options: values.map((v) => ({ value: v, label: labels(v) })) } };
+  }
+
+  _schema(speaker) {
+    const albums = this._library || [];
+    const unique = (key) => [...new Set(albums.flatMap((a) => a[key] || []))]
+      .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+    const titles = new Map(albums.map((a) => [a.number, a.title]));
+    return [
+      { name: "default_player", selector: { entity: speaker } },
+      { name: "players", selector: { entity: { ...speaker, multiple: true } } },
+      { name: "categories", selector: this._select(unique("groups")) },
+      { name: "ages", selector: this._select(unique("ages")) },
+      { name: "hidden", selector: this._select(
+        [...titles.keys()].sort((a, b) => titles.get(a).localeCompare(titles.get(b), "de")),
+        (n) => titles.get(n)) },
+    ];
+  }
 
   _render() {
     if (!this._hass || !this._config) return;
     if (!this._form) {
-      const speaker = { filter: { domain: "media_player", integration: "sonos" } };
-      const labels = { default_player: "Standard-Lautsprecher", players: "Wählbare Lautsprecher (leer = alle Sonos)" };
+      const labels = {
+        default_player: "Standard-Lautsprecher",
+        players: "Wählbare Lautsprecher (leer = alle Sonos)",
+        categories: "Erlaubte Rubriken (leer = alle)",
+        ages: "Erlaubte Altersstufen (leer = alle)",
+        hidden: "Ausgeblendete Alben",
+      };
       this._form = document.createElement("ha-form");
-      this._form.schema = [
-        { name: "default_player", selector: { entity: speaker } },
-        { name: "players", selector: { entity: { ...speaker, multiple: true } } },
-      ];
       this._form.computeLabel = (field) => labels[field.name];
       this._form.addEventListener("value-changed", (event) => this.dispatchEvent(new CustomEvent(
         "config-changed", { detail: { config: event.detail.value }, bubbles: true, composed: true })));
       this.append(this._form);
+    }
+    if (!this._schemaReady) {
+      this._form.schema = this._schema({ filter: { domain: "media_player", integration: "sonos" } });
+      this._schemaReady = true;
     }
     this._form.hass = this._hass;
     this._form.data = this._config;

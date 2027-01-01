@@ -22,5 +22,8 @@ default_player: media_player.buero   # optional, auch im Karten-Editor wählbar
 
 Herz = Favorit (gemeinsame Liste), Cover antippen = Album abspielen.
 
+Im Karten-Editor lässt sich einschränken, was sichtbar ist (Rubriken, Altersstufen, einzelne Alben).
+Das filtert nur diese Karte, es ist keine Zugriffssperre für Medienbrowser oder Aktionen.
+
 ## Hinweis
 Das Passwort wird unverschlüsselt in `.storage` gespeichert. Backups schützen.
