@@ -28,10 +28,39 @@ const STYLE = `
   .play span { padding: 8px; font-size: 15px; }
   .heart { position: absolute; top: 8px; right: 8px; width: 44px; min-height: 44px; padding: 0;
     border: 0; border-radius: 50%; font-size: 24px; color: ${PINK}; }
-  .msg { padding-bottom: 12px; }
+  .field { display: flex; align-items: center; gap: 8px; padding-left: 14px; border-radius: 24px;
+    border: 1px solid var(--divider-color, #ddd); background: var(--card-background-color, #fff); }
+  .field ha-icon { color: ${PINK}; }
+  .field select, .field input { border: 0; background: transparent; padding-left: 0; }
+  button ha-icon { margin-right: 6px; vertical-align: middle; }
+  .heart ha-icon { margin: 0; }
+  .now { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px;
+    border-radius: 16px; background: var(--card-background-color, #fff); }
+  .now[hidden] { display: none; }
+  .now img { width: 88px; height: 88px; border-radius: 10px; object-fit: cover; flex: none; }
+  .now small { display: block; color: ${PINK}; font-weight: 600; }
+  .now strong { display: block; font-size: 20px; }
+  .msg { padding-top: 12px; }
   .msg:empty { display: none; }
   .more { margin-top: 16px; }
 `;
+
+const GROUP_ICONS = {
+  "Hörbibel": "mdi:book-cross", "Hörspiele": "mdi:drama-masks",
+  "Musik": "mdi:music", "Musicals": "mdi:microphone-variant",
+};
+
+const icon = (name) => { const node = document.createElement("ha-icon"); node.setAttribute("icon", name); return node; };
+
+/* Adonia stream links contain the album number as a path segment. */
+function nowPlaying(state, albums) {
+  if (!state || !["playing", "paused", "buffering"].includes(state.state)) return null;
+  let parts;
+  try { parts = new URL(state.attributes.media_content_id).pathname.split("/").map(decodeURIComponent); }
+  catch (e) { return null; }
+  const album = albums.find((a) => parts.includes(a.number));
+  return album && { album, track: parts[parts.length - 1].replace(/\.mp3$/i, ""), paused: state.state === "paused" };
+}
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -82,6 +111,24 @@ class AdoniaCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this.shadowRoot) this._build();
+    else this._updateNow();
+  }
+
+  _updateNow() {
+    if (!this._now || !this._albums) return;
+    const playing = nowPlaying(this._hass.states[this._speaker.value], this._albums);
+    const key = playing ? `${playing.album.number}|${playing.track}|${playing.paused}` : "";
+    if (key === this._nowKey) return;
+    this._nowKey = key;
+    this._now.hidden = !playing;
+    if (!playing) { this._now.replaceChildren(); return; }
+    this._msg.textContent = "";
+    this._now.replaceChildren(
+      el("img", { src: playing.album.cover || "", alt: "" }),
+      el("div", {},
+        el("small", {}, playing.paused ? "Pausiert" : "Läuft gerade"),
+        el("strong", {}, playing.album.title),
+        el("span", {}, playing.track)));
   }
 
   getCardSize() { return 12; }
@@ -99,24 +146,29 @@ class AdoniaCard extends HTMLElement {
     this._speaker = el("select", { ariaLabel: "Lautsprecher" });
     this._fillPlayers();
     this._speaker.onchange = () => {
+      this._updateNow();
       try { localStorage.setItem("adonia-speaker", this._speaker.value); } catch (e) { /* ignore */ }
     };
     this._tabs = el("div", { className: "bar tabs" });
-    const search = el("input", { type: "search", placeholder: "Suchen…" });
+    const search = el("input", { type: "search", placeholder: "Suchen…", ariaLabel: "Suchen" });
     search.oninput = () => { this._search = search.value.toLowerCase(); this._limit = PAGE; this._render(); };
-    const pause = el("button", { textContent: "⏯ Pause / Weiter" });
+    const pause = el("button", {}, icon("mdi:play-pause"), "Pause / Weiter");
     pause.onclick = () => this._call("media_player", "media_play_pause", { entity_id: this._speaker.value });
     this._msg = el("div", { className: "msg", textContent: "Lade…" });
+    this._now = el("div", { className: "now", hidden: true });
     this._grid = el("div", { className: "grid" });
     this._more = el("button", { className: "more", textContent: "Mehr anzeigen", hidden: true });
     this._more.onclick = () => { this._limit += PAGE; this._render(); };
     root.append(el("style", { textContent: STYLE }), el("ha-card", {},
       el("div", { className: "head" },
         el("div", { className: "top" },
-          el("div", { className: "bar" }, this._speaker, pause, search),
+          el("div", { className: "bar" },
+            el("label", { className: "field" }, icon("mdi:speaker"), this._speaker),
+            pause,
+            el("label", { className: "field" }, icon("mdi:magnify"), search)),
           el("img", { className: "logo", src: ICON_URL, alt: "Adonia" })),
-        this._tabs),
-      el("div", { className: "body" }, this._msg, this._grid, this._more)));
+        this._now, this._tabs, this._msg),
+      el("div", { className: "body" }, this._grid, this._more)));
 
     try {
       const data = await this._hass.callWS({ type: "adonia/library" });
@@ -125,6 +177,7 @@ class AdoniaCard extends HTMLElement {
       if (!this._favorites.size) this._view = "all";
       this._msg.textContent = "";
       this._render();
+      this._updateNow();
     } catch (err) {
       this._msg.textContent = `Fehler: ${err.message}`;
     }
@@ -146,7 +199,7 @@ class AdoniaCard extends HTMLElement {
     this._busy = true;
     this._msg.textContent = `Starte «${album.title}»…`;
     if (await this._call("adonia", "play_album", { entity_id: this._speaker.value, album: album.number })) {
-      this._msg.textContent = `Läuft: ${album.title}`;
+      this._msg.textContent = "";
     }
     this._busy = false;
   }
@@ -169,9 +222,10 @@ class AdoniaCard extends HTMLElement {
       .filter((g) => !this._categories().length || this._categories().includes(g));
     const favoritesOnly = this._favoritesOnly();
     if (favoritesOnly && this._view === "fav") this._view = "all";
-    const tabs = [...(favoritesOnly ? [] : [["fav", "♥ Favoriten"]]), ["all", "Alle"], ...groups.map((g) => [g, g])];
-    this._tabs.replaceChildren(...tabs.map(([key, label]) => {
-      const button = el("button", { textContent: label, className: this._view === key ? "on" : "" });
+    const tabs = [...(favoritesOnly ? [] : [["fav", "Favoriten", "mdi:heart"]]), ["all", "Alle", "mdi:view-grid"],
+      ...groups.map((g) => [g, g, GROUP_ICONS[g] || "mdi:album"])];
+    this._tabs.replaceChildren(...tabs.map(([key, label, symbol]) => {
+      const button = el("button", { className: this._view === key ? "on" : "" }, icon(symbol), label);
       button.onclick = () => { this._view = key; this._limit = PAGE; this._render(); };
       return button;
     }));
@@ -183,7 +237,8 @@ class AdoniaCard extends HTMLElement {
         el("img", { src: album.cover || "", alt: "", loading: "lazy" }), el("span", {}, album.title));
       play.onclick = () => this._play(album);
       const fav = this._favorites.has(album.number);
-      const heart = el("button", { className: "heart", textContent: fav ? "♥" : "♡", ariaLabel: "Favorit" });
+      const heart = el("button", { className: "heart", ariaLabel: "Favorit" },
+        icon(fav ? "mdi:heart" : "mdi:heart-outline"));
       heart.onclick = () => this._toggle(album);
       // With "favourites only" the kids must not be able to remove them.
       return el("div", { className: "tile" }, play, ...(favoritesOnly ? [] : [heart]));
