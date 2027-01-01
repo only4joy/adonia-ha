@@ -5,11 +5,11 @@ Inoffizielle Integration, um ein eigenes Adonia-Streaming-Abo im eigenen Haushal
 Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 
 ## Was du damit kannst
-- **Hörspiele und Musik auf Sonos abspielen**, was die Adonia-App nicht anbietet
 - **Kinder-Dashboard** mit grossen Cover-Kacheln für das Tablet
 - **Favoriten** mit ♥ merken (gemeinsame Liste für alle)
 - **Suchen** und nach Rubrik filtern (z. B. Hörspiele, Musik, Musicals)
 - **Lautsprecher wählen**, mit einstellbarem Standard, und Pause / Weiter
+- **Hörspiele und Musik auf Sonos abspielen**, die Kinder brauchen kein Handy sondern nur einen Speaker im Zimmer
 - **Eltern-Filter:** erlaubte Rubriken, Altersstufen und ausgeblendete Alben oder nur Favoriten, direkt im Karten-Editor
 - **Medienbrowser:** einzelne Titel durchstöbern und abspielen
 - **Automationen:** ganze Alben mit der Aktion `adonia.play_album` starten
