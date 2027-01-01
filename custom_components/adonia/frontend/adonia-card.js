@@ -62,12 +62,12 @@ const icon = (name) => { const node = document.createElement("ha-icon"); node.se
 
 /* Adonia stream links contain the album number as a path segment. */
 function nowPlaying(state, albums) {
-  if (!state || !["playing", "paused", "buffering"].includes(state.state)) return null;
+  if (!state || !["playing", "paused", "buffering", "idle"].includes(state.state)) return null;
   let parts;
   try { parts = new URL(state.attributes.media_content_id).pathname.split("/").map(decodeURIComponent); }
   catch (e) { return null; }
   const album = albums.find((a) => parts.includes(a.number));
-  return album && { album, track: parts[parts.length - 1].replace(/\.mp3$/i, ""), paused: state.state === "paused" };
+  return album && { album, track: parts[parts.length - 1].replace(/\.mp3$/i, ""), paused: ["paused", "idle"].includes(state.state) };
 }
 
 function el(tag, props = {}, ...children) {
@@ -105,9 +105,11 @@ class AdoniaCard extends HTMLElement {
   static getConfigElement() { return document.createElement("adonia-card-editor"); }
 
   _fillPlayers() {
-    const ids = [...this._players()];
+    // Only speakers that exist; a typo in the configuration is reported instead.
+    const ids = this._players().filter((id) => this._hass.states[id]);
     const preset = this._config.default_player;
-    if (preset && !ids.includes(preset)) ids.unshift(preset);
+    this._missing = preset && !this._hass.states[preset] ? preset : null;
+    if (preset && !this._missing && !ids.includes(preset)) ids.unshift(preset);
     this._speaker.replaceChildren(...ids.map((id) =>
       el("option", { value: id }, this._hass.states[id]?.attributes.friendly_name || id)));
     let saved;
@@ -125,9 +127,16 @@ class AdoniaCard extends HTMLElement {
   _updateNow() {
     if (!this._now) return;
     const state = this._hass.states[this._speaker.value];
-    const playing = nowPlaying(state, this._albums || []);
-    const active = ["playing", "paused", "buffering"].includes(state?.state);
-    const paused = state?.state === "paused";
+    const id = this._speaker.value;
+    this._last = this._last || {};
+    let playing = nowPlaying(state, this._albums || []);
+    const running = ["playing", "paused", "buffering"].includes(state?.state);
+    // Something else is playing: forget what we remembered for this speaker.
+    if (running && !playing) delete this._last[id];
+    if (playing) this._last[id] = playing;
+    else if (state?.state === "idle") playing = this._last[id] && { ...this._last[id], paused: true };
+    const active = running || Boolean(playing);
+    const paused = state?.state === "paused" || Boolean(playing?.paused);
     const key = [this._speaker.value, state?.state, playing?.album.number, playing?.track].join("|");
     if (key === this._nowKey) return;
     this._nowKey = key;
@@ -206,7 +215,8 @@ class AdoniaCard extends HTMLElement {
       this._albums = data.albums.sort((a, b) => a.title.localeCompare(b.title, "de"));
       this._favorites = new Set(data.favorites);
       if (!this._favorites.size) this._view = "all";
-      this._msg.textContent = "";
+      this._msg.textContent = this._missing
+        ? `Lautsprecher «${this._missing}» gibt es nicht. Bitte im Karten-Editor neu wählen.` : "";
       this._render();
       this._updateNow();
     } catch (err) {
