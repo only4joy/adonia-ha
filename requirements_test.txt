@@ -1,0 +1,7 @@
+pytest-homeassistant-custom-component==0.13.375
+playwright==1.63.0
+# Passend zur Home-Assistant-Version oben, sonst startet die Testumgebung nicht
+bleak==3.0.2
+bluetooth-auto-recovery==1.6.4
+habluetooth==7.1.2
+home-assistant-frontend==20260930.5
