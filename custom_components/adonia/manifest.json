@@ -6,6 +6,7 @@
  ],
  "config_flow": true,
  "dependencies": [
+  "file_upload",
   "frontend",
   "http",
   "media_source",
@@ -15,6 +16,8 @@
  "integration_type": "service",
  "iot_class": "cloud_polling",
  "issue_tracker": "https://github.com/only4joy/adonia-ha/issues",
- "requirements": [],
- "version": "0.10.0"
+ "requirements": [
+  "Pillow"
+ ],
+ "version": "0.11.0"
 }

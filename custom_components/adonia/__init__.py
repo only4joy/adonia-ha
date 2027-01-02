@@ -14,6 +14,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import AdoniaAuthError, AdoniaClient, AdoniaError
 from .const import DOMAIN
 from .dashboard import async_setup_dashboard
+from .profiles import Profiles
+from .rules import allowed
+
+PROFILES = f"{DOMAIN}_profiles"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -21,10 +25,14 @@ PLAY_ALBUM = vol.Schema({
     vol.Required("entity_id"): cv.entity_id,
     vol.Required("album"): cv.string,
     vol.Optional("track", default=1): cv.positive_int,
+    vol.Optional("child"): cv.string,
 })
 
 
 async def async_setup(hass: HomeAssistant, config) -> bool:
+    profiles = hass.data[PROFILES] = Profiles(hass)
+    await profiles.async_load()
+
     async def play_album(call: ServiceCall) -> None:
         client = hass.data.get(DOMAIN)
         if client is None:
@@ -39,9 +47,14 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
         if not tracks:
             raise HomeAssistantError("Album enthält keine abspielbaren Titel")
         entity_id = call.data["entity_id"]
+        child = call.data.get("child")
+        if child is not None and not allowed(album, profiles.child(child)[1]):
+            raise HomeAssistantError("Dieses Album ist für das Kind nicht freigegeben")
         start = call.data["track"] - 1
         if not 0 <= start < len(tracks):
             raise HomeAssistantError(f"Titel {start + 1} gibt es nicht (1 bis {len(tracks)})")
+
+        await profiles.prepare(entity_id, child)
 
         async def action(domain: str, service: str, **data) -> None:
             await hass.services.async_call(
@@ -68,7 +81,7 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
             await play(track, "add")
 
     hass.services.async_register(DOMAIN, "play_album", play_album, schema=PLAY_ALBUM)
-    await async_setup_dashboard(hass)
+    await async_setup_dashboard(hass, profiles)
     return True
 
 
@@ -83,9 +96,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except AdoniaError as err:
         raise ConfigEntryNotReady(str(err)) from err
     hass.data[DOMAIN] = client
+    profiles = hass.data[PROFILES]
+    profiles.watch()
+    # Children or settings changed: watch the right speakers.
+    entry.async_on_unload(entry.add_update_listener(_updated))
     return True
+
+
+async def _updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    hass.data[PROFILES].watch()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.pop(DOMAIN, None)
+    hass.data[PROFILES].stop()
     return True

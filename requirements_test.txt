@@ -4,4 +4,6 @@ playwright==1.63.0
 bleak==3.0.2
 bluetooth-auto-recovery==1.6.4
 habluetooth==7.1.2
+# Für die Bild- und Upload-Funktion
+Pillow
 home-assistant-frontend==20260930.5

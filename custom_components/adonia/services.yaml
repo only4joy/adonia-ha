@@ -17,3 +17,8 @@ play_album:
         number:
           min: 1
           mode: box
+    child:
+      required: false
+      example: "Lena"
+      selector:
+        text:

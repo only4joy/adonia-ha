@@ -30,7 +30,105 @@
     },
     "track": {
      "name": "Start at track number"
+    },
+    "child": {
+     "name": "Child (name)"
     }
+   }
+  }
+ },
+ "config_subentries": {
+  "child": {
+   "initiate_flow": {
+    "user": "Add child",
+    "reconfigure": "Edit child"
+   },
+   "entry_type": "Child",
+   "step": {
+    "user": {
+     "title": "Add child",
+     "data": {
+      "name": "Name",
+      "symbol": "Symbol",
+      "upload": "Own picture (replaces the symbol)",
+      "remove_picture": "Remove picture",
+      "color": "Colour",
+      "speaker": "Speaker in the room",
+      "start_volume": "Start volume",
+      "max_volume": "Maximum volume",
+      "enforce_max": "Also turn down if raised on the device",
+      "categories": "Allowed categories (empty = all)",
+      "ages": "Allowed ages (empty = all)",
+      "hidden": "Hidden albums"
+     }
+    },
+    "reconfigure": {
+     "title": "Edit child",
+     "data": {
+      "name": "Name",
+      "symbol": "Symbol",
+      "upload": "Own picture (replaces the symbol)",
+      "remove_picture": "Remove picture",
+      "color": "Colour",
+      "speaker": "Speaker in the room",
+      "start_volume": "Start volume",
+      "max_volume": "Maximum volume",
+      "enforce_max": "Also turn down if raised on the device",
+      "categories": "Allowed categories (empty = all)",
+      "ages": "Allowed ages (empty = all)",
+      "hidden": "Hidden albums"
+     }
+    },
+    "quiet": {
+     "title": "Quiet time",
+     "description": "The times below only apply to 'Own quiet time'.",
+     "data": {
+      "quiet_mode": "Quiet time for this child",
+      "quiet_start": "Quiet from",
+      "quiet_end": "Quiet until",
+      "quiet_action": "During quiet time",
+      "quiet_volume": "Quiet volume"
+     }
+    }
+   },
+   "error": {
+    "above_max": "Above the maximum volume",
+    "bad_image": "Could not read the picture"
+   },
+   "abort": {
+    "reconfigure_successful": "Saved"
+   }
+  }
+ },
+ "options": {
+  "step": {
+   "init": {
+    "title": "Settings for all children",
+    "data": {
+     "quiet_enabled": "Enable quiet time",
+     "quiet_start": "Quiet from",
+     "quiet_end": "Quiet until",
+     "quiet_action": "During quiet time",
+     "quiet_volume": "Quiet volume",
+     "sleep_1": "Sleep timer 1",
+     "sleep_2": "Sleep timer 2",
+     "sleep_3": "Sleep timer 3"
+    }
+   }
+  }
+ },
+ "selector": {
+  "quiet_action": {
+   "options": {
+    "block": "Play nothing",
+    "volume": "Play quietly"
+   }
+  },
+  "quiet_mode": {
+   "options": {
+    "global": "As set globally",
+    "own": "Own quiet time",
+    "off": "No quiet time"
    }
   }
  }

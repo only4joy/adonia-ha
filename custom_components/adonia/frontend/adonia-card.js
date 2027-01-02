@@ -22,7 +22,31 @@ const STYLE = `
     text-overflow: ellipsis; }
   .info small { color: ${PINK}; font-weight: 600; }
   .info span { font-size: 13px; }
-  .info strong, .info span { padding-right: 44px; }
+  .info small, .info strong, .info span { padding-right: 90px; }
+  /* With children's buttons there is less room: icons only, tabs in one scrolling row. */
+  .with-kids .edit span, .with-kids .spk span { display: none; }
+  .with-kids .edit ha-icon, .with-kids .spk ha-icon { margin: 0; }
+  .with-kids .bar { flex-wrap: nowrap; }
+  .with-kids .field { flex: 1 1 0; min-width: 0; }
+  .with-kids .field select, .with-kids .field input { width: 100%; min-width: 0; }
+  .with-kids .tabs { overflow-x: auto; scrollbar-width: none; }
+  .with-kids .tabs button { flex: none; white-space: nowrap; }
+  .now .now-sleep { position: absolute; top: 8px; right: 54px; width: 40px; padding: 0; font-size: 13px;
+    font-weight: 700; color: ${PINK}; }
+  .now-sleep ha-icon { margin: 0; }
+  .kids { display: flex; flex-wrap: wrap; gap: 8px; }
+  .kids:empty { display: none; }
+  .kid { position: relative; width: 76px; height: 88px; padding: 0; border-radius: 18px; border: 4px solid transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .kid img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .kid .symbol { font-size: 34px; line-height: 44px; }
+  .kid b { font-size: 14px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .kid i { position: absolute; top: 0; right: 4px; font-style: normal; font-size: 13px; }
+  .field[hidden], .spk[hidden] { display: none; }
+  .spk.on { background: ${PINK}; border-color: ${PINK}; color: #fff; }
+  .heading { margin: 0 0 12px; font-size: 20px; }
+  .heading:empty { display: none; }
+  .choices { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
   .now .now-list { position: absolute; top: 8px; right: 8px; width: 40px; padding: 0;
     background: ${PINK}; border-color: ${PINK}; color: #fff; }
   .now-list ha-icon { margin: 0; }
@@ -90,8 +114,17 @@ const STYLE = `
     .info strong { font-size: 14px; }
     .info span { font-size: 12px; }
     .controls { margin-top: 2px; }
-    .controls button, .now .now-list { min-height: 34px; }
+    .controls button, .now .now-list, .now .now-sleep { min-height: 34px; }
     .now .now-list { top: 6px; right: 6px; }
+    .now .now-sleep { top: 6px; right: 52px; }
+    .kids { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .kid { flex: none; width: 72px; height: 68px; gap: 0; }
+    .kid img { width: 34px; height: 34px; }
+    .kid .symbol { font-size: 26px; line-height: 34px; }
+    .kid b { font-size: 13px; }
+    .spk span { display: none; }
+    .spk { flex: none; padding: 0 10px; }
+    .spk ha-icon { margin: 0; }
     .middle { flex-basis: 100%; }
     .bar { flex-wrap: nowrap; }
     button, select, input { min-height: 36px; }
@@ -136,15 +169,123 @@ class AdoniaCard extends HTMLElement {
     this._limit = PAGE;
     this._search = "";
     if (this._speaker && this._hass) this._fillPlayers();
-    if (this._albums) { this._view = "all"; this._render(); }
+    if (this._albums) { this._applyProfiles({ children: this._kids, sleep_options: this._sleepOptions, sleep: this._sleep }); this._view = "all"; this._render(); }
   }
 
   _favoritesOnly() { return Boolean(this._config.categories?.includes(FAV_ONLY)); }
 
   _categories() { return (this._config.categories || []).filter((c) => c !== FAV_ONLY); }
 
+  /* The child whose profile is shown; none for adults or without profiles. */
+  _kid() { return this._kids?.find((k) => k.id === this._child) || null; }
+
+  _visibleKids() {
+    const wanted = this._config.children;
+    return (this._kids || []).filter((k) => !wanted?.length || wanted.includes(k.id));
+  }
+
+  _target() { return this._kid()?.speaker || this._speaker.value; }
+
+  _applyProfiles(data) {
+    this._kids = data?.children || [];
+    this._sleepOptions = data?.sleep_options || [15, 30, 45];
+    this._sleep = data?.sleep || {};
+    const kids = this._visibleKids();
+    const admin = Boolean(this._hass.user?.is_admin);
+    if (!admin) this._adult = false;
+    if (this._adult || !kids.length) this._child = null;
+    else if (!kids.some((k) => k.id === this._child)) {
+      let saved;
+      try { saved = localStorage.getItem("adonia-child"); } catch (e) { /* storage not available */ }
+      this._child = kids.some((k) => k.id === saved) ? saved : kids[0].id;
+    }
+    const kid = this._kid();
+    this._favorites = new Set(kid ? kid.favorites : this._shared);
+  }
+
+  _choose(id) {
+    this._child = id;
+    this._adult = !id;
+    if (id) { try { localStorage.setItem("adonia-child", id); } catch (e) { /* ignore */ } }
+    const kid = this._kid();
+    this._favorites = new Set(kid ? kid.favorites : this._shared);
+    this._view = this._favorites.size ? "fav" : "all";
+    this._limit = PAGE;
+    this._msg.textContent = "";
+    this._render();
+    this._nowKey = null;
+    this._updateNow();
+  }
+
+  _renderKids() {
+    if (!this._kidsBar) return;
+    const kids = this._visibleKids();
+    const playing = (kid) => {
+      const state = this._hass.states[kid.speaker];
+      return state?.state === "playing" && nowPlaying(state, this._albums || []);
+    };
+    const key = JSON.stringify(kids.map((k) =>
+      [k.id, k.name, k.symbol, k.color, k.picture?.length, k.quiet_until, Boolean(playing(k)), k.id === this._child]));
+    if (key !== this._kidsKey) {
+      this._kidsKey = key;
+      this._kidsBar.replaceChildren(...kids.map((kid) => {
+        const button = el("button", { className: "kid", title: kid.name },
+          kid.picture ? el("img", { src: kid.picture, alt: "" }) : el("span", { className: "symbol" }, kid.symbol),
+          el("b", {}, kid.name));
+        const mark = kid.quiet_until ? "🌙" : playing(kid) ? "♪" : "";
+        if (mark) button.append(el("i", {}, mark));
+        button.ariaPressed = String(kid.id === this._child);
+        if (kid.id === this._child) {
+          button.style.borderColor = kid.color;
+          button.style.background = `color-mix(in srgb, ${kid.color} 14%, var(--card-background-color, #fff))`;
+        }
+        button.onclick = () => this._choose(kid.id);
+        return button;
+      }));
+    }
+    const admin = Boolean(this._hass.user?.is_admin);
+    this._head.className = kids.length ? "head with-kids" : "head";
+    // With profiles the speaker follows the child; adults can open the choice.
+    this._speakerField.hidden = kids.length > 0 && !this._adult;
+    this._speakerButton.hidden = !(kids.length && admin);
+    this._speakerButton.className = this._adult ? "spk on" : "spk";
+    const kid = this._kid();
+    this._head.style.background = kid
+      ? `color-mix(in srgb, ${kid.color} 12%, var(--card-background-color, #fff))` : "";
+    this._head.style.borderBottomColor = kid ? kid.color : "";
+  }
+
+  _showSleep() {
+    const speaker = this._target();
+    const close = el("button", { className: "close", ariaLabel: "Schliessen" }, icon("mdi:close"));
+    close.onclick = () => this._dialog.close();
+    const choice = (minutes, label) => {
+      const button = el("button", { className: "track" }, icon(minutes ? "mdi:power-sleep" : "mdi:timer-off"), label);
+      button.onclick = async () => {
+        this._dialog.close();
+        try {
+          this._sleep = (await this._hass.callWS({ type: "adonia/sleep", entity_id: speaker, minutes })).sleep;
+          this._nowKey = null;
+          this._updateNow();
+        } catch (err) { this._msg.textContent = `Fehler: ${err.message}`; }
+      };
+      return button;
+    };
+    const choices = this._sleepOptions.map((m) => choice(m, `${m} Minuten`));
+    if (this._sleep[speaker]) choices.push(choice(0, `Timer ausschalten (noch ${this._sleep[speaker]} Min.)`));
+    this._dialog.replaceChildren(el("div", { className: "dialog-head" },
+      el("strong", {}, "Einschlaftimer"), close), el("div", { className: "choices" }, ...choices));
+    this._dialog.showModal();
+  }
+
   /* Parental filter: applies to every tab, favourites included. */
   _allowed(album) {
+    const kid = this._kid();
+    if (kid) {
+      if (kid.hidden.includes(album.number)) return false;
+      if (kid.categories.length && !album.groups.some((g) => kid.categories.includes(g))) return false;
+      if (kid.ages.length && album.ages?.length && !album.ages.some((a) => kid.ages.includes(a))) return false;
+    }
     const { ages, hidden } = this._config;
     const categories = this._categories();
     // While editing, every permitted album is listed so that favourites can be added.
@@ -194,10 +335,14 @@ class AdoniaCard extends HTMLElement {
   async _loadFavorites() {
     if (!this._albums) return;
     try {
-      const { favorites } = await this._hass.callWS({ type: "adonia/favorites" });
-      if (favorites.length === this._favorites.size && favorites.every((n) => this._favorites.has(n))) return;
-      this._favorites = new Set(favorites);
+      const profiles = await this._hass.callWS({ type: "adonia/profiles" });
+      this._shared = (await this._hass.callWS({ type: "adonia/favorites" })).favorites;
+      const before = JSON.stringify([this._child, [...this._favorites].sort(), this._kids, this._sleep]);
+      this._applyProfiles(profiles);
+      if (before === JSON.stringify([this._child, [...this._favorites].sort(), this._kids, this._sleep])) return;
       this._render();
+      this._nowKey = null;
+      this._updateNow();
     } catch (e) { /* try again next time */ }
   }
 
@@ -223,8 +368,9 @@ class AdoniaCard extends HTMLElement {
 
   _updateNow() {
     if (!this._now) return;
-    const state = this._hass.states[this._speaker.value];
-    const id = this._speaker.value;
+    const id = this._target();
+    const state = this._hass.states[id];
+    const kid = this._kid();
     this._last = this._last || {};
     let playing = nowPlaying(state, this._albums || []);
     const running = ["playing", "paused", "buffering"].includes(state?.state);
@@ -234,7 +380,9 @@ class AdoniaCard extends HTMLElement {
     else if (state?.state === "idle") playing = this._last[id] && { ...this._last[id], paused: true };
     const active = running || Boolean(playing);
     const paused = state?.state === "paused" || Boolean(playing?.paused);
-    const key = [this._speaker.value, state?.state, playing?.album.number, playing?.track].join("|");
+    this._renderKids();
+    const level = Math.round((state?.attributes.volume_level ?? 0) * 100);
+    const key = [id, kid?.id, state?.state, playing?.album.number, playing?.track, level, this._sleep?.[id]].join("|");
     if (key === this._nowKey) return;
     this._nowKey = key;
     const title = playing?.album.title || (active && state.attributes.media_title) || "Nichts läuft";
@@ -243,11 +391,15 @@ class AdoniaCard extends HTMLElement {
       : el("div", { className: "cover" }, icon("mdi:music-note"));
     this._cover.replaceWith(cover);
     this._cover = cover;
-    this._label.textContent = !active ? "Bereit" : paused ? "Pausiert" : "Läuft gerade";
+    const label = !active ? "Bereit" : paused ? "Pausiert" : "Läuft gerade";
+    this._label.textContent = kid ? (paused && active ? `${kid.name} · Pause` : `Bei ${kid.name}`) : label;
     this._title.textContent = this._title.title = title;
     this._track.textContent = playing?.track || "";
     this._toggleButton.replaceChildren(icon(active && !paused ? "mdi:pause" : "mdi:play"));
     for (const button of this._controls) button.disabled = !active;
+    if (kid && level >= kid.max_volume) this._louder.disabled = true;
+    this._sleepButton.disabled = !active && !this._sleep?.[id];
+    this._sleepButton.replaceChildren(this._sleep?.[id] ? `${this._sleep[id]}′` : icon("mdi:power-sleep"));
     this._current = playing;
     this._listButton.disabled = !playing;
   }
@@ -279,7 +431,7 @@ class AdoniaCard extends HTMLElement {
     search.oninput = () => { this._search = search.value.toLowerCase(); this._limit = PAGE; this._render(); };
     const control = (symbol, label, service) => {
       const button = el("button", { ariaLabel: label, title: label, disabled: true }, icon(symbol));
-      button.onclick = () => this._call("media_player", service, { entity_id: this._speaker.value });
+      button.onclick = () => this._call("media_player", service, { entity_id: this._target() });
       return button;
     };
     this._toggleButton = control("mdi:play", "Start / Pause", "media_play_pause");
@@ -290,6 +442,16 @@ class AdoniaCard extends HTMLElement {
       control("mdi:volume-minus", "Leiser", "volume_down"),
       control("mdi:volume-plus", "Lauter", "volume_up"),
     ];
+    this._louder = this._controls[4];
+    this._kidsBar = el("div", { className: "kids" });
+    this._speakerField = el("label", { className: "field" }, icon("mdi:speaker"), this._speaker);
+    this._speakerButton = el("button", { className: "spk", hidden: true, title: "Alle Lautsprecher", ariaLabel: "Alle Lautsprecher" },
+      icon("mdi:speaker"), el("span", {}, "Lautsprecher"));
+    this._speakerButton.onclick = () => this._choose(this._adult ? this._visibleKids()[0].id : null);
+    this._sleepButton = el("button", { className: "now-sleep", ariaLabel: "Einschlaftimer", title: "Einschlaftimer",
+      disabled: true }, icon("mdi:power-sleep"));
+    this._sleepButton.onclick = () => this._showSleep();
+    this._heading = el("h2", { className: "heading" });
     this._listButton = el("button", { className: "now-list", ariaLabel: "Titel des laufenden Albums",
       title: "Titel des laufenden Albums", disabled: true }, icon("mdi:format-list-bulleted"));
     this._listButton.onclick = () => this._showTracks(this._current.album, this._current.track);
@@ -301,7 +463,7 @@ class AdoniaCard extends HTMLElement {
     this._now = el("div", { className: "now" }, this._cover,
       el("div", { className: "info" }, this._label, this._title, this._track,
         el("div", { className: "controls" }, ...this._controls)),
-      this._listButton);
+      this._sleepButton, this._listButton);
     this._grid = el("div", { className: "grid" });
     this._more = el("button", { className: "more", textContent: "Mehr anzeigen", hidden: true });
     this._more.onclick = () => { this._limit += PAGE; this._render(); };
@@ -309,22 +471,26 @@ class AdoniaCard extends HTMLElement {
     // A tap next to the list closes it.
     this._dialog.onclick = (event) => { if (event.target === this._dialog) this._dialog.close(); };
     root.append(el("style", { textContent: STYLE }), this._dialog, el("ha-card", {},
-      el("div", { className: "head" },
+      this._head = el("div", { className: "head" },
         this._now,
+        this._kidsBar,
         el("div", { className: "middle" },
           el("div", { className: "bar" },
-            el("label", { className: "field" }, icon("mdi:speaker"), this._speaker),
+            this._speakerField,
             el("label", { className: "field" }, icon("mdi:magnify"), search),
-            this._edit),
+            this._speakerButton, this._edit),
           this._tabs),
         el("img", { className: "logo", src: ICON_URL, alt: "Adonia" })),
       this._msg,
-      el("div", { className: "body" }, this._grid, this._more)));
+      el("div", { className: "body" }, this._heading, this._grid, this._more)));
 
     try {
       const data = await this._hass.callWS({ type: "adonia/library" });
       this._albums = data.albums.sort((a, b) => a.title.localeCompare(b.title, "de"));
-      this._favorites = new Set(data.favorites);
+      this._shared = data.favorites;
+      let profiles;
+      try { profiles = await this._hass.callWS({ type: "adonia/profiles" }); } catch (e) { /* no profiles */ }
+      this._applyProfiles(profiles);
       if (!this._favorites.size) this._view = "all";
       this._msg.textContent = this._missing
         ? `Lautsprecher «${this._missing}» gibt es nicht. Bitte im Karten-Editor neu wählen.` : "";
@@ -371,7 +537,8 @@ class AdoniaCard extends HTMLElement {
     if (this._busy) return;
     this._busy = true;
     this._msg.textContent = `Starte «${album.title}»…`;
-    if (await this._call("adonia", "play_album", { entity_id: this._speaker.value, album: album.number, ...(track && { track }) })) {
+    if (await this._call("adonia", "play_album", {
+      entity_id: this._target(), album: album.number, ...(track && { track }), ...(this._child && { child: this._child }) })) {
       this._msg.textContent = "";
     }
     this._busy = false;
@@ -382,8 +549,12 @@ class AdoniaCard extends HTMLElement {
     this._setEditing(true); // restart the auto-lock timer
     try {
       const result = await this._hass.callWS(
-        { type: "adonia/favorite", number: album.number, favorite: !this._favorites.has(album.number) });
+        { type: "adonia/favorite", number: album.number, favorite: !this._favorites.has(album.number),
+          ...(this._child && { child: this._child }) });
       this._favorites = new Set(result.favorites);
+      const kid = this._kid();
+      if (kid) kid.favorites = result.favorites;
+      else this._shared = result.favorites;
       this._render();
     } catch (err) {
       this._msg.textContent = `Fehler: ${err.message}`;
@@ -428,6 +599,9 @@ class AdoniaCard extends HTMLElement {
       return el("div", { className: "tile" }, play, list, ...extra);
     }));
     this._more.hidden = list.length <= this._limit;
+    const kid = this._kid();
+    this._heading.textContent = kid && this._view === "fav" ? `Favoriten von ${kid.name}` : "";
+    this._renderKids();
   }
 }
 
@@ -444,6 +618,7 @@ class AdoniaCardEditor extends HTMLElement {
     this._library = [];
     try {
       this._library = (await this._hass.callWS({ type: "adonia/library" })).albums;
+      try { this._kids = (await this._hass.callWS({ type: "adonia/profiles" })).children || []; } catch (e) { /* none */ }
       this._schemaReady = false;
       this._render();
     } catch (e) { /* editor still works for the speakers */ }
@@ -459,7 +634,10 @@ class AdoniaCardEditor extends HTMLElement {
     const unique = (key) => [...new Set(albums.flatMap((a) => a[key] || []))]
       .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
     const titles = new Map(albums.map((a) => [a.number, a.title]));
+    const kids = this._kids || [];
     return [
+      ...(kids.length ? [{ name: "children", selector: this._select(kids.map((k) => k.id),
+        (id) => kids.find((k) => k.id === id).name) }] : []),
       { name: "default_player", selector: { entity: speaker } },
       { name: "players", selector: { entity: { ...speaker, multiple: true } } },
       { name: "categories", selector: this._select([FAV_ONLY, ...unique("groups")],
@@ -476,6 +654,7 @@ class AdoniaCardEditor extends HTMLElement {
     if (!this._hass || !this._config) return;
     if (!this._form) {
       const labels = {
+        children: "Angezeigte Kinder (leer = alle)",
         default_player: "Standard-Lautsprecher",
         players: "Wählbare Lautsprecher (leer = alle Sonos)",
         categories: "Erlaubte Rubriken (leer = alle)",

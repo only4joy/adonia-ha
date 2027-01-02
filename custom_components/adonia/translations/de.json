@@ -30,7 +30,105 @@
     },
     "track": {
      "name": "Ab Titel Nummer"
+    },
+    "child": {
+     "name": "Kind (Name)"
     }
+   }
+  }
+ },
+ "config_subentries": {
+  "child": {
+   "initiate_flow": {
+    "user": "Kind hinzufügen",
+    "reconfigure": "Kind bearbeiten"
+   },
+   "entry_type": "Kind",
+   "step": {
+    "user": {
+     "title": "Kind hinzufügen",
+     "data": {
+      "name": "Name",
+      "symbol": "Symbol",
+      "upload": "Eigenes Bild (ersetzt das Symbol)",
+      "remove_picture": "Bild entfernen",
+      "color": "Farbe",
+      "speaker": "Lautsprecher im Zimmer",
+      "start_volume": "Startlautstärke",
+      "max_volume": "Maximale Lautstärke",
+      "enforce_max": "Auch herunterregeln, wenn am Gerät aufgedreht wird",
+      "categories": "Erlaubte Rubriken (leer = alle)",
+      "ages": "Erlaubte Altersstufen (leer = alle)",
+      "hidden": "Ausgeblendete Alben"
+     }
+    },
+    "reconfigure": {
+     "title": "Kind bearbeiten",
+     "data": {
+      "name": "Name",
+      "symbol": "Symbol",
+      "upload": "Eigenes Bild (ersetzt das Symbol)",
+      "remove_picture": "Bild entfernen",
+      "color": "Farbe",
+      "speaker": "Lautsprecher im Zimmer",
+      "start_volume": "Startlautstärke",
+      "max_volume": "Maximale Lautstärke",
+      "enforce_max": "Auch herunterregeln, wenn am Gerät aufgedreht wird",
+      "categories": "Erlaubte Rubriken (leer = alle)",
+      "ages": "Erlaubte Altersstufen (leer = alle)",
+      "hidden": "Ausgeblendete Alben"
+     }
+    },
+    "quiet": {
+     "title": "Ruhezeit",
+     "description": "Die Zeiten unten gelten nur bei «Eigene Ruhezeit».",
+     "data": {
+      "quiet_mode": "Ruhezeit für dieses Kind",
+      "quiet_start": "Ruhezeit von",
+      "quiet_end": "Ruhezeit bis",
+      "quiet_action": "Während der Ruhezeit",
+      "quiet_volume": "Lautstärke in der Ruhezeit"
+     }
+    }
+   },
+   "error": {
+    "above_max": "Höher als die maximale Lautstärke",
+    "bad_image": "Bild konnte nicht gelesen werden"
+   },
+   "abort": {
+    "reconfigure_successful": "Gespeichert"
+   }
+  }
+ },
+ "options": {
+  "step": {
+   "init": {
+    "title": "Einstellungen für alle Kinder",
+    "data": {
+     "quiet_enabled": "Ruhezeit einschalten",
+     "quiet_start": "Ruhezeit von",
+     "quiet_end": "Ruhezeit bis",
+     "quiet_action": "Während der Ruhezeit",
+     "quiet_volume": "Lautstärke in der Ruhezeit",
+     "sleep_1": "Einschlaftimer 1",
+     "sleep_2": "Einschlaftimer 2",
+     "sleep_3": "Einschlaftimer 3"
+    }
+   }
+  }
+ },
+ "selector": {
+  "quiet_action": {
+   "options": {
+    "block": "Nichts abspielen",
+    "volume": "Nur leise abspielen"
+   }
+  },
+  "quiet_mode": {
+   "options": {
+    "global": "Wie global eingestellt",
+    "own": "Eigene Ruhezeit",
+    "off": "Keine Ruhezeit"
    }
   }
  }

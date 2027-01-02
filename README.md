@@ -10,6 +10,8 @@ Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 - **Titelliste** pro Album und für das laufende Album: ab einem bestimmten Titel starten
 - **Suchen** und nach Rubrik filtern (z. B. Hörspiele, Musik, Musicals)
 - **Lautsprecher wählen**, mit einstellbarem Standard, und Pause / Weiter
+- **Kinderprofile:** pro Kind ein Knopf mit Bild oder Symbol, eigene Favoriten, eigenes Zimmer, Inhalte und Lautstärke
+- **Ruhezeit** (global oder pro Kind, gesperrt oder leise) und **Einschlaftimer**
 - **Hörspiele und Musik auf Sonos abspielen**, die Kinder brauchen kein Handy sondern nur einen Speaker im Zimmer
 - **Eltern-Filter:** erlaubte Rubriken, Altersstufen und ausgeblendete Alben oder nur Favoriten, direkt im Karten-Editor
 - **Medienbrowser:** einzelne Titel durchstöbern und abspielen
@@ -42,3 +44,11 @@ Das filtert nur diese Karte, es ist keine Zugriffssperre für Medienbrowser oder
 
 ## Hinweis
 Das Passwort wird unverschlüsselt in `.storage` gespeichert. Backups schützen.
+
+## Kinderprofile einrichten
+- **Kind erfassen:** Einstellungen → Geräte & Dienste → Adonia → «Kind hinzufügen».
+- **Für alle:** beim Eintrag auf «Konfigurieren»: Ruhezeit und die drei Einschlafzeiten.
+- Erwachsene (Admins) erreichen über den Lautsprecherknopf neben dem Schloss jeden Lautsprecher.
+- Regeln wirken nur, wenn auf dem Lautsprecher Adonia läuft. Wer ohne Kinderprofil startet, ist davon ausgenommen.
+- Die Regeln sind Komfort im Haushalt, keine Zugriffssperre: Medienbrowser und Automationen bleiben möglich.
+- Der Einschlaftimer geht bei einem Neustart von Home Assistant verloren.

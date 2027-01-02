@@ -301,3 +301,138 @@ def test_player_liste_oben_rechts_ohne_ueberlappung(show, width):
             text_end -= other.evaluate("e => parseFloat(getComputedStyle(e).paddingRight)")
         assert (text_end <= button["x"] or box["x"] >= button["x"] + button["width"]
                 or box["y"] >= button["y"] + button["height"] or box["y"] + box["height"] <= button["y"])
+
+
+# --- Kinderprofile ---
+
+def kid(ident, name, speaker, favorites, **more):
+    return {"id": ident, "name": name, "symbol": "🦊", "color": "#6d28d9", "speaker": speaker,
+            "picture": None, "categories": [], "ages": [], "hidden": [], "max_volume": 40,
+            "quiet_until": None, "favorites": favorites, **more}
+
+
+KIDS = [kid("k1", "Lena", "media_player.lena", ["A2"]), kid("k2", "Tim", "media_player.tim", ["A3"])]
+
+WITH_KIDS = """(kids) => {
+  const old = hass.callWS;
+  window.messages = [];
+  hass.callWS = async (msg) => {
+    messages.push(msg);
+    if (msg.type === "adonia/profiles") return { children: structuredClone(kids), sleep_options: [15, 30, 45], sleep: {} };
+    if (msg.type === "adonia/sleep") return { sleep: msg.minutes ? { [msg.entity_id]: msg.minutes } : {} };
+    if (msg.type === "adonia/favorite") return { favorites: msg.favorite ? ["A2", msg.number] : [] };
+    return old(msg);
+  };
+  localStorage.clear();
+  card.remove();
+  window.card = document.createElement("adonia-card");
+  card.setConfig({});
+  document.body.append(card);
+  card.hass = hass;
+}"""
+
+
+@pytest.fixture
+def family(show):
+    def _family(kids=KIDS, **kwargs):
+        page = show(**kwargs)
+        page.evaluate(WITH_KIDS, kids)
+        page.locator(".kid").first.wait_for(timeout=3000)
+        return page
+
+    return _family
+
+
+def playing(page, entity="media_player.lena", volume=0.2):
+    page.evaluate("""([entity, volume]) => { hass.states = { ...hass.states, [entity]: { state: "playing",
+      attributes: { volume_level: volume, media_content_id: "https://x.test/s/A2/01%20-%20Start.mp3" } } };
+      card.hass = { ...hass }; }""", [entity, volume])
+
+
+def test_kinderknoepfe_ersetzen_lautsprecher(family):
+    page = family()
+    assert page.locator(".kid b").all_inner_texts() == ["Lena", "Tim"]
+    assert not page.locator("select").is_visible()
+    assert not page.locator(".spk").is_visible()  # kein Admin
+    assert titles(page) == ["Kater"]
+    assert page.locator(".heading").inner_text() == "Favoriten von Lena"
+
+
+def test_kind_wechseln_und_abspielen(family):
+    page = family()
+    page.locator(".kid", has_text="Tim").click()
+    assert titles(page) == ["Lieder"]
+    page.locator(".play").click()
+    assert page.evaluate("calls") == [["adonia.play_album",
+        {"entity_id": "media_player.tim", "album": "A3", "child": "k2"}]]
+
+
+def test_inhalte_pro_kind(family):
+    page = family([kid("k1", "Lena", "media_player.lena", ["A2"], categories=["Hörspiele"], hidden=["A4"])])
+    tab(page, "Alle")
+    assert titles(page) == ["Kater"]
+
+
+def test_erwachsene_waehlen_jeden_lautsprecher(family):
+    page = family(admin=True)
+    page.locator(".spk").click()
+    assert page.locator("select").is_visible()
+    assert titles(page) == ["Kater", "Lieder"]  # gemeinsame Liste
+    page.locator(".play").first.click()
+    assert page.evaluate("calls")[0][1] == {"entity_id": "media_player.b", "album": "A2"}
+    page.locator(".kid", has_text="Lena").click()
+    assert not page.locator("select").is_visible()
+
+
+def test_favorit_gilt_fuer_das_kind(family):
+    page = family(admin=True)
+    page.locator(".edit").click()
+    tab(page, "Alle")
+    page.locator(".tile", has_text="Lieder").locator(".heart").click()
+    sent = [m for m in page.evaluate("messages") if m["type"] == "adonia/favorite"]
+    assert sent == [{"type": "adonia/favorite", "number": "A3", "favorite": True, "child": "k1"}]
+
+
+def test_maximum_sperrt_lauter(family):
+    page = family()
+    playing(page, volume=0.2)
+    louder = page.get_by_role("button", name="Lauter", exact=True)
+    assert louder.is_enabled()
+    playing(page, volume=0.4)
+    assert louder.is_disabled()
+    assert page.locator(".kid", has_text="Lena").locator("i").inner_text() == "♪"
+
+
+def test_einschlaftimer(family):
+    page = family()
+    playing(page)
+    page.locator(".now-sleep").click()
+    assert page.locator("dialog .track").all_inner_texts() == ["15 Minuten", "30 Minuten", "45 Minuten"]
+    page.locator("dialog .track", has_text="30").click()
+    assert page.locator(".now-sleep").inner_text() == "30′"
+    assert {"type": "adonia/sleep", "entity_id": "media_player.lena", "minutes": 30} in page.evaluate("messages")
+
+
+def test_ruhezeit_wird_angezeigt(family):
+    page = family([kid("k1", "Lena", "media_player.lena", ["A2"], quiet_until="07:00")])
+    assert page.locator(".kid i").inner_text() == "🌙"
+
+
+@pytest.mark.parametrize("width,limit", [(360, 300), (390, 300), (1024, 240)])
+@pytest.mark.parametrize("admin", [True, False])
+def test_kopf_mit_kindern(family, width, limit, admin):
+    page = family(width=width, admin=admin)
+    playing(page)
+    assert page.locator(".head").bounding_box()["height"] < limit
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    title, timer = page.locator(".info strong"), page.locator(".now-sleep").bounding_box()
+    box = title.bounding_box()
+    assert box["x"] + box["width"] - 90 <= timer["x"]
+
+
+@pytest.mark.parametrize("width,limit", [(800, 260), (1024, 170)])
+def test_kopf_mit_drei_kindern_auf_tablet(family, width, limit):
+    page = family(KIDS + [kid("k3", "Mia", "media_player.mia", [])], width=width, admin=True)
+    playing(page)
+    assert page.locator(".head").bounding_box()["height"] < limit
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
