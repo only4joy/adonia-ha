@@ -20,6 +20,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLAY_ALBUM = vol.Schema({
     vol.Required("entity_id"): cv.entity_id,
     vol.Required("album"): cv.string,
+    vol.Optional("track", default=1): cv.positive_int,
 })
 
 
@@ -38,6 +39,9 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
         if not tracks:
             raise HomeAssistantError("Album enthält keine abspielbaren Titel")
         entity_id = call.data["entity_id"]
+        start = call.data["track"] - 1
+        if not 0 <= start < len(tracks):
+            raise HomeAssistantError(f"Titel {start + 1} gibt es nicht (1 bis {len(tracks)})")
 
         async def action(domain: str, service: str, **data) -> None:
             await hass.services.async_call(
@@ -50,15 +54,17 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
 
         entry = er.async_get(hass).async_get(entity_id)
         if entry is None or entry.platform != "sonos":
-            for index, track in enumerate(tracks):
+            for index, track in enumerate(tracks[start:]):
                 await play(track, "add" if index else "replace")
             return
         # Sonos plays "replace" directly, outside its queue, so next/previous and
         # the following tracks would not work. Fill the queue and start that.
         await action("media_player", "clear_playlist")
-        await play(tracks[0], "add")
-        await action("sonos", "play_queue", queue_position=0)
-        for track in tracks[1:]:
+        # Earlier tracks are queued too, so that "previous" works.
+        for track in tracks[:start + 1]:
+            await play(track, "add")
+        await action("sonos", "play_queue", queue_position=start)
+        for track in tracks[start + 1:]:
             await play(track, "add")
 
     hass.services.async_register(DOMAIN, "play_album", play_album, schema=PLAY_ALBUM)

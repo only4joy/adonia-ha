@@ -7,6 +7,7 @@ Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 ## Was du damit kannst
 - **Kinder-Dashboard** mit grossen Cover-Kacheln für das Tablet
 - **Favoriten** mit ♥ merken (gemeinsame Liste für alle)
+- **Titelliste** pro Album: ab einem bestimmten Titel starten
 - **Suchen** und nach Rubrik filtern (z. B. Hörspiele, Musik, Musicals)
 - **Lautsprecher wählen**, mit einstellbarem Standard, und Pause / Weiter
 - **Hörspiele und Musik auf Sonos abspielen**, die Kinder brauchen kein Handy sondern nur einen Speaker im Zimmer
@@ -33,7 +34,7 @@ default_player: media_player.buero   # optional, auch im Karten-Editor wählbar
 #   - media_player.buero
 ```
 
-Cover antippen = Album abspielen. Favoriten sind eine gemeinsame Liste für alle Benutzer.
+Cover antippen = Album von Anfang an abspielen. Der Listenknopf zeigt die einzelnen Titel zum Starten ab einer Stelle. Favoriten sind eine gemeinsame Liste für alle Benutzer.
 Zum Ändern «Favoriten bearbeiten» antippen (standardmässig nur für Admins sichtbar, sperrt sich nach 2 Minuten).
 
 Im Karten-Editor lässt sich einschränken, was sichtbar ist (Rubriken, Altersstufen, einzelne Alben).

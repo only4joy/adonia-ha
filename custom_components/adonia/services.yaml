@@ -10,3 +10,10 @@ play_album:
       example: "Kater Mats"
       selector:
         text:
+    track:
+      required: false
+      example: 3
+      selector:
+        number:
+          min: 1
+          mode: box

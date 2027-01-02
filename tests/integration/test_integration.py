@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from homeassistant.components.media_source import MediaSourceItem
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.adonia import media_source
@@ -107,3 +108,38 @@ def test_version_und_icons():
     assert json.loads((ROOT / "manifest.json").read_text())["version"] == VERSION
     assert (ROOT / "brand" / "icon.png").is_file()
     assert (ROOT / "brand" / "icon@2x.png").is_file()
+
+
+async def test_sonos_ab_einem_bestimmten_titel(hass, adonia):
+    """Die ganze Liste kommt in die Warteschlange, damit auch Zurück geht."""
+    speaker = er.async_get(hass).async_get_or_create("media_player", "sonos", "1").entity_id
+    calls = record(hass, "media_player.clear_playlist", "media_player.play_media", "sonos.play_queue")
+    await hass.services.async_call(
+        "adonia", "play_album", {"entity_id": speaker, "album": "A100", "track": 3}, blocking=True)
+    assert [c[0].split(".")[1] for c in calls] == [
+        "clear_playlist", "play_media", "play_media", "play_media", "play_queue"]
+    assert calls[-1][1]["queue_position"] == 2
+
+
+async def test_andere_lautsprecher_ab_titel(hass, adonia):
+    calls = record(hass, "media_player.play_media")
+    await hass.services.async_call(
+        "adonia", "play_album", {"entity_id": "media_player.x", "album": "A100", "track": 2},
+        blocking=True)
+    assert [c[1]["media_content_id"][-5:] for c in calls] == ["2.mp3", "3.mp3"]
+
+
+async def test_titel_gibt_es_nicht(hass, adonia):
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "adonia", "play_album", {"entity_id": "media_player.x", "album": "A100", "track": 9},
+            blocking=True)
+
+
+async def test_titelliste_ohne_links(hass, adonia, hass_ws_client):
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "adonia/tracks", "number": "A100"})
+    answer = await client.receive_json()
+    assert answer["result"] == {"tracks": ["Titel 1", "Titel 2", "Titel 3"]}
+    await client.send_json_auto_id({"type": "adonia/tracks", "number": "A900"})  # 18+
+    assert not (await client.receive_json())["success"]

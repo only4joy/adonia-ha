@@ -53,6 +53,23 @@ const STYLE = `
   .mark { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center; pointer-events: none; color: ${PINK};
     background: var(--card-background-color, #fff); }
+  .list { position: absolute; top: 8px; left: 8px; width: 44px; min-height: 44px; padding: 0;
+    border: 0; border-radius: 50%; color: ${PINK}; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+  .list ha-icon { margin: 0; }
+  dialog { box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: 85vh; padding: 0;
+    border: 0; border-radius: 20px; background: var(--card-background-color, #fff);
+    color: var(--primary-text-color, #222); }
+  dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  .dialog-head { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding: 12px;
+    background: var(--card-background-color, #fff); border-bottom: 4px solid ${PINK}; }
+  .dialog-head img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+  .dialog-head strong { flex: 1; min-width: 0; }
+  .close { flex: none; width: 44px; min-height: 44px; padding: 0; }
+  .close ha-icon { margin: 0; }
+  .tracks { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+  .track { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px;
+    text-align: left; }
+  .track b { color: ${PINK}; min-width: 1.5em; }
   .edit.on { background: ${PINK}; border-color: ${PINK}; color: #fff; }
   .edit[hidden] { display: none; }
   .msg { padding: 12px 16px 0; }
@@ -164,6 +181,7 @@ class AdoniaCard extends HTMLElement {
     clearInterval(this._refresh);
     clearTimeout(this._lockTimer);
     this._setEditing(false);
+    this._dialog?.close();
   }
 
   async _loadFavorites() {
@@ -274,7 +292,10 @@ class AdoniaCard extends HTMLElement {
     this._grid = el("div", { className: "grid" });
     this._more = el("button", { className: "more", textContent: "Mehr anzeigen", hidden: true });
     this._more.onclick = () => { this._limit += PAGE; this._render(); };
-    root.append(el("style", { textContent: STYLE }), el("ha-card", {},
+    this._dialog = el("dialog");
+    // A tap next to the list closes it.
+    this._dialog.onclick = (event) => { if (event.target === this._dialog) this._dialog.close(); };
+    root.append(el("style", { textContent: STYLE }), this._dialog, el("ha-card", {},
       el("div", { className: "head" },
         this._now,
         el("div", { className: "middle" },
@@ -312,11 +333,31 @@ class AdoniaCard extends HTMLElement {
     }
   }
 
-  async _play(album) {
+  async _showTracks(album) {
+    const close = el("button", { className: "close", ariaLabel: "Schliessen" }, icon("mdi:close"));
+    close.onclick = () => this._dialog.close();
+    const list = el("div", { className: "tracks", textContent: "Lade…" });
+    this._dialog.replaceChildren(el("div", { className: "dialog-head" },
+      el("img", { src: album.cover || "", alt: "" }), el("strong", {}, album.title), close), list);
+    this._dialog.showModal();
+    try {
+      const { tracks } = await this._hass.callWS({ type: "adonia/tracks", number: album.number });
+      // If another album was opened meanwhile, this list is no longer shown.
+      list.replaceChildren(...tracks.map((title, index) => {
+        const button = el("button", { className: "track" }, el("b", {}, String(index + 1)), el("span", {}, title));
+        button.onclick = () => { this._dialog.close(); this._play(album, index + 1); };
+        return button;
+      }));
+    } catch (err) {
+      list.textContent = `Fehler: ${err.message}`;
+    }
+  }
+
+  async _play(album, track) {
     if (this._busy) return;
     this._busy = true;
     this._msg.textContent = `Starte «${album.title}»…`;
-    if (await this._call("adonia", "play_album", { entity_id: this._speaker.value, album: album.number })) {
+    if (await this._call("adonia", "play_album", { entity_id: this._speaker.value, album: album.number, ...(track && { track }) })) {
       this._msg.textContent = "";
     }
     this._busy = false;
@@ -367,7 +408,10 @@ class AdoniaCard extends HTMLElement {
       // Hearts can only be changed while editing is unlocked.
       const extra = this._editing ? [heart]
         : fav && !favoritesOnly ? [el("div", { className: "mark" }, icon("mdi:heart"))] : [];
-      return el("div", { className: "tile" }, play, ...extra);
+      const list = el("button", { className: "list", ariaLabel: "Titel anzeigen", title: "Titel anzeigen" },
+        icon("mdi:format-list-bulleted"));
+      list.onclick = () => this._showTracks(album);
+      return el("div", { className: "tile" }, play, list, ...extra);
     }));
     this._more.hidden = list.length <= this._limit;
   }

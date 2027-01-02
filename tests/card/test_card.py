@@ -19,6 +19,7 @@ SETUP = """(opt) => {
     states: { "media_player.b": { state: "idle", attributes: { friendly_name: "Büro" } } },
     callService: async (d, s, data) => { window.calls.push([d + "." + s, data]); },
     callWS: async (msg) => {
+      if (msg.type === "adonia/tracks") return { tracks: ["Anfang", "Mitte", "Ende"] };
       if (msg.type === "adonia/favorite") {
         window.favorites = msg.favorite ? [...window.favorites, msg.number]
           : window.favorites.filter((n) => n !== msg.number);
@@ -222,3 +223,32 @@ def test_nur_favoriten_rubrik_faellt_weg(show):
     tab(page, "Musik")
     page.locator(".edit").click()
     assert titles(page) == ["Kater"]
+
+
+# --- Titelliste ---
+
+@pytest.mark.parametrize("config", [{}, {"categories": ["__favorites"]}])
+def test_titelliste_startet_ab_titel(show, config):
+    page = show(config)
+    page.locator(".tile", has_text="Kater").get_by_role("button", name="Titel anzeigen").click()
+    assert page.locator("dialog .track").all_inner_texts() == ["1\nAnfang", "2\nMitte", "3\nEnde"]
+    assert page.evaluate("calls") == []  # Liste öffnen startet nichts
+    page.locator("dialog .track", has_text="Mitte").click()
+    assert page.evaluate("calls") == [
+        ["adonia.play_album", {"entity_id": "media_player.b", "album": "A2", "track": 2}]]
+    assert not page.locator("dialog").is_visible()
+
+
+def test_titelliste_schliessen(show):
+    page = show()
+    page.locator(".list").first.click()
+    page.locator("dialog").get_by_role("button", name="Schliessen").click()
+    assert not page.locator("dialog").is_visible()
+    assert page.evaluate("calls") == []
+
+
+def test_titelliste_passt_aufs_handy(show):
+    page = show(width=360)
+    page.locator(".list").first.click()
+    box = page.locator("dialog").bounding_box()
+    assert box["width"] <= 360 and box["height"] <= 700

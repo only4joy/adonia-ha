@@ -27,6 +27,9 @@
     },
     "album": {
      "name": "Albumtitel"
+    },
+    "track": {
+     "name": "Ab Titel Nummer"
     }
    }
   }

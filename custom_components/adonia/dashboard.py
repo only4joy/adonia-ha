@@ -65,6 +65,28 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
         await store.async_save({"albums": favorites})
         connection.send_result(msg["id"], {"favorites": favorites})
 
+    @websocket_api.websocket_command({
+        vol.Required("type"): "adonia/tracks", vol.Required("number"): str,
+    })
+    @websocket_api.async_response
+    async def list_tracks(hass, connection, msg):
+        """Titles only: the signed links stay on the server."""
+        client = hass.data.get(DOMAIN)
+        if client is None:
+            connection.send_error(msg["id"], "not_ready", "Adonia ist nicht eingerichtet")
+            return
+        try:
+            if not any(a["number"] == msg["number"] and not a.get("isAgeRestricted")
+                       for a in await client.albums()):
+                connection.send_error(msg["id"], "not_found", "Album nicht verfügbar")
+                return
+            tracks = await client.tracks(msg["number"])
+        except AdoniaError as err:
+            connection.send_error(msg["id"], "failed", str(err))
+            return
+        connection.send_result(msg["id"], {"tracks": [t["title"] for t in tracks]})
+
+    websocket_api.async_register_command(hass, list_tracks)
     websocket_api.async_register_command(hass, library)
     websocket_api.async_register_command(hass, favorite)
     websocket_api.async_register_command(hass, list_favorites)
