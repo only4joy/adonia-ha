@@ -7,7 +7,7 @@ Nicht von Adonia unterstützt; die Schnittstelle kann sich jederzeit ändern.
 ## Was du damit kannst
 - **Kinder-Dashboard** mit grossen Cover-Kacheln für das Tablet
 - **Favoriten** mit ♥ merken (gemeinsame Liste für alle)
-- **Titelliste** pro Album: ab einem bestimmten Titel starten
+- **Titelliste** pro Album und für das laufende Album: ab einem bestimmten Titel starten
 - **Suchen** und nach Rubrik filtern (z. B. Hörspiele, Musik, Musicals)
 - **Lautsprecher wählen**, mit einstellbarem Standard, und Pause / Weiter
 - **Hörspiele und Musik auf Sonos abspielen**, die Kinder brauchen kein Handy sondern nur einen Speaker im Zimmer

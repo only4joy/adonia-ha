@@ -8,6 +8,7 @@ Echtes Sonos und der echte Adonia-Dienst werden von den Tests nicht geprüft.
 
 - [ ] Album auf der Karte antippen: es läuft auf dem richtigen Lautsprecher
 - [ ] Über den Listenknopf Titel 5 starten: es läuft Titel 5, «Zurück» geht zu Titel 4
+- [ ] Listenknopf im Player: laufender Titel ist markiert, Wechsel klappt
 - [ ] Weiter, Zurück, Pause, Start, Lautstärke
 - [ ] Nach Pause bleibt das Album im Kopf stehen
 - [ ] Karte auf Tablet und Handy ansehen

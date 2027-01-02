@@ -140,6 +140,7 @@ async def test_titelliste_ohne_links(hass, adonia, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "adonia/tracks", "number": "A100"})
     answer = await client.receive_json()
-    assert answer["result"] == {"tracks": ["Titel 1", "Titel 2", "Titel 3"]}
+    assert answer["result"] == {"tracks": ["Titel 1", "Titel 2", "Titel 3"], "files": ["1", "2", "3"]}
+    assert "http" not in json.dumps(answer)  # keine signierten Links
     await client.send_json_auto_id({"type": "adonia/tracks", "number": "A900"})  # 18+
     assert not (await client.receive_json())["success"]

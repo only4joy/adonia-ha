@@ -1,7 +1,8 @@
 """Backend for the kids' dashboard card: websocket commands and favourites."""
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlparse
 
 import voluptuous as vol
 
@@ -70,7 +71,7 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
     })
     @websocket_api.async_response
     async def list_tracks(hass, connection, msg):
-        """Titles only: the signed links stay on the server."""
+        """Titles and file names only: the signed links stay on the server."""
         client = hass.data.get(DOMAIN)
         if client is None:
             connection.send_error(msg["id"], "not_ready", "Adonia ist nicht eingerichtet")
@@ -84,7 +85,11 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
         except AdoniaError as err:
             connection.send_error(msg["id"], "failed", str(err))
             return
-        connection.send_result(msg["id"], {"tracks": [t["title"] for t in tracks]})
+        connection.send_result(msg["id"], {
+            "tracks": [t["title"] for t in tracks],
+            # The card recognises the running track by its file name.
+            "files": [PurePosixPath(unquote(urlparse(t["url"]).path)).stem for t in tracks],
+        })
 
     websocket_api.async_register_command(hass, list_tracks)
     websocket_api.async_register_command(hass, library)

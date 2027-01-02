@@ -12,7 +12,7 @@ const STYLE = `
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px;
     background: color-mix(in srgb, ${PINK} 10%, var(--card-background-color, #fff));
     border-bottom: 4px solid ${PINK}; }
-  .now { box-sizing: border-box; flex: 0 1 330px; display: flex; align-items: center; gap: 10px; padding: 8px; min-width: 0;
+  .now { position: relative; box-sizing: border-box; flex: 0 1 330px; display: flex; align-items: center; gap: 10px; padding: 8px; min-width: 0;
     border-radius: 16px; background: var(--card-background-color, #fff); }
   .cover { width: 84px; height: 84px; border-radius: 10px; flex: none; display: flex; align-items: center;
     justify-content: center; color: ${PINK}; background: color-mix(in srgb, ${PINK} 12%, transparent); }
@@ -22,6 +22,12 @@ const STYLE = `
     text-overflow: ellipsis; }
   .info small { color: ${PINK}; font-weight: 600; }
   .info span { font-size: 13px; }
+  .info strong, .info span { padding-right: 44px; }
+  .now .now-list { position: absolute; top: 8px; right: 8px; width: 40px; padding: 0;
+    background: ${PINK}; border-color: ${PINK}; color: #fff; }
+  .now-list ha-icon { margin: 0; }
+  .track.on { border-color: ${PINK}; font-weight: 700;
+    background: color-mix(in srgb, ${PINK} 12%, var(--card-background-color, #fff)); }
   .controls { display: flex; gap: 4px; margin-top: 4px; }
   .controls button { width: 40px; padding: 0; }
   .controls button ha-icon { margin: 0; }
@@ -84,7 +90,8 @@ const STYLE = `
     .info strong { font-size: 14px; }
     .info span { font-size: 12px; }
     .controls { margin-top: 2px; }
-    .controls button { min-height: 34px; }
+    .controls button, .now .now-list { min-height: 34px; }
+    .now .now-list { top: 6px; right: 6px; }
     .middle { flex-basis: 100%; }
     .bar { flex-wrap: nowrap; }
     button, select, input { min-height: 36px; }
@@ -241,6 +248,8 @@ class AdoniaCard extends HTMLElement {
     this._track.textContent = playing?.track || "";
     this._toggleButton.replaceChildren(icon(active && !paused ? "mdi:pause" : "mdi:play"));
     for (const button of this._controls) button.disabled = !active;
+    this._current = playing;
+    this._listButton.disabled = !playing;
   }
 
   getCardSize() { return 12; }
@@ -281,6 +290,9 @@ class AdoniaCard extends HTMLElement {
       control("mdi:volume-minus", "Leiser", "volume_down"),
       control("mdi:volume-plus", "Lauter", "volume_up"),
     ];
+    this._listButton = el("button", { className: "now-list", ariaLabel: "Titel des laufenden Albums",
+      title: "Titel des laufenden Albums", disabled: true }, icon("mdi:format-list-bulleted"));
+    this._listButton.onclick = () => this._showTracks(this._current.album, this._current.track);
     this._cover = el("div", { className: "cover" }, icon("mdi:music-note"));
     this._label = el("small", {}, "Bereit");
     this._title = el("strong", {}, "Nichts läuft");
@@ -288,7 +300,8 @@ class AdoniaCard extends HTMLElement {
     this._msg = el("div", { className: "msg", textContent: "Lade…" });
     this._now = el("div", { className: "now" }, this._cover,
       el("div", { className: "info" }, this._label, this._title, this._track,
-        el("div", { className: "controls" }, ...this._controls)));
+        el("div", { className: "controls" }, ...this._controls)),
+      this._listButton);
     this._grid = el("div", { className: "grid" });
     this._more = el("button", { className: "more", textContent: "Mehr anzeigen", hidden: true });
     this._more.onclick = () => { this._limit += PAGE; this._render(); };
@@ -333,7 +346,7 @@ class AdoniaCard extends HTMLElement {
     }
   }
 
-  async _showTracks(album) {
+  async _showTracks(album, current) {
     const close = el("button", { className: "close", ariaLabel: "Schliessen" }, icon("mdi:close"));
     close.onclick = () => this._dialog.close();
     const list = el("div", { className: "tracks", textContent: "Lade…" });
@@ -341,13 +354,14 @@ class AdoniaCard extends HTMLElement {
       el("img", { src: album.cover || "", alt: "" }), el("strong", {}, album.title), close), list);
     this._dialog.showModal();
     try {
-      const { tracks } = await this._hass.callWS({ type: "adonia/tracks", number: album.number });
+      const { tracks, files } = await this._hass.callWS({ type: "adonia/tracks", number: album.number });
       // If another album was opened meanwhile, this list is no longer shown.
       list.replaceChildren(...tracks.map((title, index) => {
-        const button = el("button", { className: "track" }, el("b", {}, String(index + 1)), el("span", {}, title));
+        const button = el("button", { className: current && files[index] === current ? "track on" : "track" }, el("b", {}, String(index + 1)), el("span", {}, title));
         button.onclick = () => { this._dialog.close(); this._play(album, index + 1); };
         return button;
       }));
+      list.querySelector(".on")?.scrollIntoView({ block: "center" });
     } catch (err) {
       list.textContent = `Fehler: ${err.message}`;
     }

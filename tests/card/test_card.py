@@ -19,7 +19,8 @@ SETUP = """(opt) => {
     states: { "media_player.b": { state: "idle", attributes: { friendly_name: "Büro" } } },
     callService: async (d, s, data) => { window.calls.push([d + "." + s, data]); },
     callWS: async (msg) => {
-      if (msg.type === "adonia/tracks") return { tracks: ["Anfang", "Mitte", "Ende"] };
+      if (msg.type === "adonia/tracks") return { tracks: ["Anfang", "Mitte", "Ende"],
+        files: ["01 - Anfang", "02 - Mitte", "03 - Ende"] };
       if (msg.type === "adonia/favorite") {
         window.favorites = msg.favorite ? [...window.favorites, msg.number]
           : window.favorites.filter((n) => n !== msg.number);
@@ -252,3 +253,51 @@ def test_titelliste_passt_aufs_handy(show):
     page.locator(".list").first.click()
     box = page.locator("dialog").bounding_box()
     assert box["width"] <= 360 and box["height"] <= 700
+
+
+# --- Titelliste im Player ---
+
+def player_list(page):
+    return page.locator(".now .now-list")
+
+
+def test_player_liste_nur_wenn_etwas_laeuft(show):
+    page = show()
+    assert player_list(page).is_disabled()
+    state(page, "playing")
+    assert player_list(page).is_enabled()
+
+
+def test_player_liste_markiert_und_wechselt(show):
+    page = show()
+    state(page, "playing", "02%20-%20Mitte")
+    player_list(page).click()
+    assert page.locator("dialog .track.on").inner_text() == "2\nMitte"
+    page.locator("dialog .track", has_text="Ende").click()
+    assert page.evaluate("calls") == [
+        ["adonia.play_album", {"entity_id": "media_player.b", "album": "A2", "track": 3}]]
+
+
+def test_player_liste_nach_pause(show):
+    page = show()
+    state(page, "playing")
+    state(page, "idle")
+    assert player_list(page).is_enabled()
+
+
+@pytest.mark.parametrize("width", [360, 390, 1024])
+def test_player_liste_oben_rechts_ohne_ueberlappung(show, width):
+    page = show(width=width)
+    before = page.locator(".head").bounding_box()["height"]
+    state(page, "playing", "02%20-%20Ein%20sehr%20langer%20Titel%20der%20nicht%20in%20eine%20Zeile%20passt")
+    assert page.locator(".head").bounding_box()["height"] <= before + 24
+    button, now = player_list(page).bounding_box(), page.locator(".now").bounding_box()
+    assert now["x"] + now["width"] - (button["x"] + button["width"]) <= 10
+    assert button["y"] - now["y"] <= 10
+    for other in [page.locator(".info strong"), page.locator(".info span"), *page.locator(".controls button").all()]:
+        box = other.bounding_box()
+        text_end = box["x"] + box["width"]
+        if other.evaluate("e => e.tagName") != "BUTTON":  # Text darf bis vor den Knopf reichen
+            text_end -= other.evaluate("e => parseFloat(getComputedStyle(e).paddingRight)")
+        assert (text_end <= button["x"] or box["x"] >= button["x"] + button["width"]
+                or box["y"] >= button["y"] + button["height"] or box["y"] + box["height"] <= button["y"])
