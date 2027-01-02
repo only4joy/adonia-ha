@@ -200,3 +200,25 @@ def test_editor_hat_alle_optionen(show):
       e.setConfig({}); document.body.append(e); e.hass = hass; await new Promise((r) => setTimeout(r, 50));
       return e.querySelector("ha-form").schema.map((s) => s.name); }""")
     assert names == ["default_player", "players", "categories", "ages", "everyone_edits", "hidden"]
+
+
+def test_nur_favoriten_heisst_auch_so(show):
+    """Bei «Nur Favoriten» standen oben «Alle» und «Hörspiele»."""
+    page = show({"categories": ["__favorites"]}, favorites=["A2", "A4"])
+    assert page.locator(".tabs button").all_inner_texts() == ["Favoriten"]
+
+
+def test_nur_favoriten_mit_mehreren_rubriken(show):
+    page = show({"categories": ["__favorites"]})
+    assert page.locator(".tabs button").all_inner_texts() == ["Favoriten", "Hörspiele", "Musik"]
+
+
+def test_nur_favoriten_rubrik_faellt_weg(show):
+    page = show({"categories": ["__favorites"]}, admin=True)
+    tab(page, "Musik")
+    page.locator(".edit").click()
+    tab(page, "Alle")
+    page.locator(".tile", has_text="Lieder").locator(".heart").click()
+    tab(page, "Musik")
+    page.locator(".edit").click()
+    assert titles(page) == ["Kater"]

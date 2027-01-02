@@ -338,12 +338,16 @@ class AdoniaCard extends HTMLElement {
   _render() {
     if (!this._albums) return;
     const allowed = this._albums.filter((a) => this._allowed(a));
-    const groups = [...new Set(allowed.flatMap((a) => a.groups))]
+    let groups = [...new Set(allowed.flatMap((a) => a.groups))]
       .filter((g) => !this._categories().length || this._categories().includes(g));
     const favoritesOnly = this._favoritesOnly() && !this._editing;
-    if (favoritesOnly && this._view === "fav") this._view = "all";
-    const tabs = [...(favoritesOnly ? [] : [["fav", "Favoriten", "mdi:heart"]]), ["all", "Alle", "mdi:view-grid"],
-      ...groups.map((g) => [g, g, GROUP_ICONS[g] || "mdi:album"])];
+    // Favourites only: the first tab is called that, and a single category adds nothing.
+    if (favoritesOnly && groups.length < 2) groups = [];
+    const first = favoritesOnly ? [["all", "Favoriten", "mdi:heart"]]
+      : [["fav", "Favoriten", "mdi:heart"], ["all", "Alle", "mdi:view-grid"]];
+    const tabs = [...first, ...groups.map((g) => [g, g, GROUP_ICONS[g] || "mdi:album"])];
+    // The selected tab can disappear, for example after removing a favourite.
+    if (!tabs.some(([key]) => key === this._view)) this._view = "all";
     this._tabs.replaceChildren(...tabs.map(([key, label, symbol]) => {
       const button = el("button", { className: this._view === key ? "on" : "" }, icon(symbol), label);
       button.onclick = () => { this._view = key; this._limit = PAGE; this._render(); };
